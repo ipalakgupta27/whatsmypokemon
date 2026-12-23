@@ -5,7 +5,7 @@ import { DEMOS, demoProfile } from './demo.js';
 import { cardImage } from './card-image.js';
 import { shareImage } from './share-image.js';
 import { lead } from './lead.js';
-import { xIntent } from './share-links.js';
+import { SITE, xIntent } from './share-links.js';
 import { CalendarError, calendar, change, timeline } from './years.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,7 +46,7 @@ function saveBlob(blob, name) {
 function caption(r, cards) {
   const years = cards && cards.length > 1 ? ` One Pokémon for every year since ${cards[0].year}.` : '';
   const when = r.year && r.year !== thisYear ? `In ${r.year} I coded like` : 'As a developer, I code like';
-  return `${when} ${r.stage.name} (Lv. ${r.level})${r.shiny ? ', and shiny' : ''}.${years} Which Pokémon codes like you? #DevPokemon`;
+  return `${when} ${r.stage.name} (Lv. ${r.level})${r.shiny ? ', and shiny' : ''}.${years} Which Pokémon codes like you? #DevPokemon\nFind yours:`;
 }
 
 function badges(r) {
@@ -111,7 +111,7 @@ function render(r, data) {
     const option = (label, className, job) => el('button', { className, type: 'button', textContent: label, onclick: job });
     const options = [
       option('Post on X', 'solid', async () => {
-        window.open(xIntent(words(), location.href), '_blank', 'noopener'); // opened first so it isn't taken for a pop-up
+        window.open(xIntent(words(), SITE), '_blank', 'noopener'); // opened first so it isn't taken for a pop-up
         status.textContent = 'Making your share card…';
         try { saveBlob(await poster(), posterName); status.textContent = 'X is open with your caption. Attach the saved share card to your post.'; }
         catch { status.textContent = "X is open, but the share card couldn't be made. Use Save image to try again."; }
@@ -122,7 +122,7 @@ function render(r, data) {
         status.textContent = 'Making your share card…';
         try {
           const file = new File([await poster()], posterName, { type: 'image/png' });
-          const text = `${words()}\n${location.href}`;
+          const text = `${words()} ${SITE}`;
           await navigator.share(navigator.canShare?.({ files: [file] }) ? { files: [file], text } : { text });
           status.textContent = 'Shared.';
         } catch (e) { status.textContent = e?.name === 'AbortError' ? '' : "Couldn't make the share card. Try again."; }
@@ -135,15 +135,15 @@ function render(r, data) {
         catch { status.textContent = "Couldn't make the share card. Try again."; }
       }),
       option('Copy caption and link', 'quiet', async () => {
-        try { await navigator.clipboard.writeText(`${words()}\n${location.href}`); status.textContent = 'Caption and link copied.'; }
-        catch { status.textContent = 'Copy blocked. The link is in the address bar.'; }
+        try { await navigator.clipboard.writeText(`${words()} ${SITE}`); status.textContent = 'Caption and link copied.'; }
+        catch { status.textContent = `Copy blocked. The link is ${SITE}`; }
       }));
     menu = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Share options' }, ...options);
     share.onclick = () => { menu.hidden = !menu.hidden; share.setAttribute('aria-expanded', String(!menu.hidden)); };
   }
   copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(location.href); status.textContent = 'Link copied.'; }
-    catch { status.textContent = 'Copy the link from the address bar.'; }
+    try { await navigator.clipboard.writeText(SITE); status.textContent = 'Link copied.'; }
+    catch { status.textContent = `Copy blocked. The link is ${SITE}`; }
   };
 
   // A copy saved on this device costs no lookups. Refresh asks GitHub again.
@@ -159,6 +159,7 @@ function render(r, data) {
     ...(saved ? [saved] : []));
   $('result').hidden = false;
   document.body.classList.add('found');
+  document.querySelector('h1 a').setAttribute('href', './');
   document.title = data.demo ? `${r.stage.name} demo · Dev Pokémon` : r.year && r.year !== thisYear ? `In ${r.year}, @${r.login} coded like ${r.stage.name} · Dev Pokémon` : `@${r.login} codes like ${r.stage.name} · Dev Pokémon`;
   document.querySelectorAll('.mine').forEach((n) => n.classList.remove('mine'));
   $(r.family).classList.add('mine');
@@ -168,7 +169,7 @@ function render(r, data) {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     card.classList.add('hiding');
     name.textContent = "Who's that?";
-    const loaded = art.decode().catch(() => {});
+    const loaded = art.decode().catch(() => { });
     Promise.race([loaded, new Promise((ok) => setTimeout(ok, 4000))]).then(() => setTimeout(reveal, 900));
   }
   name.focus({ preventScroll: true });
@@ -218,9 +219,11 @@ function showYears(s) {
   host.hidden = false;
   host.replaceChildren(el('div', { className: 'collection' },
     el('h2', { textContent: 'Year by year' }),
-    el('p', { className: 'note', textContent: n === 1
-      ? `@${s.login} joined in ${first}. A new Pokémon is added each year, based only on that year.`
-      : `${n} years, ${n} Pokémon, from ${first}. Each comes only from that year's public contribution calendar and the repos worked on that year, so a quiet year can sit below a busy one.` }),
+    el('p', {
+      className: 'note', textContent: n === 1
+        ? `@${s.login} joined in ${first}. A new Pokémon is added each year, based only on that year.`
+        : `${n} years, ${n} Pokémon, from ${first}. Each comes only from that year's public contribution calendar and the repos worked on that year, so a quiet year can sit below a busy one.`
+    }),
     el('p', { className: 'note', textContent: `${families.size} of ${Object.keys(FAMILIES).length} families so far.` }),
     slots,
     el('ul', { className: 'tiles' }, ...s.cards.map((c, i) => yearTile(c, s.cards[i - 1] ?? null, s, c === s.shown)))));
@@ -365,6 +368,7 @@ function landing() {
   latest++;
   button.disabled = false; button.textContent = buttonText;
   document.body.classList.remove('found');
+  document.querySelector('h1 a').removeAttribute('href');
   document.documentElement.removeAttribute('style');
   document.title = 'Dev Pokémon: who are you as a Pokémon?';
   document.querySelectorAll('.mine').forEach((n) => n.classList.remove('mine'));

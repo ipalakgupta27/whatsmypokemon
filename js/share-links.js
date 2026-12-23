@@ -1,4 +1,7 @@
 // X's post link can carry text and a link, but not an image, so the poster is saved alongside it.
+// Shares always point at the front page, so whoever sees one can look up their own.
+export const SITE = 'https://whatsmypokemon.palak.wiki/';
+
 const MAX = 280 - 24; // a post is 280 characters, and X counts the link as 23 plus a space
 
 export function xIntent(text, url) {
