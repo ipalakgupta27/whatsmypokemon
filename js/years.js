@@ -85,22 +85,19 @@ export function timeline(data, years, now = Date.now()) {
   return out;
 }
 
-// What stood out in that year, in a few words.
-export function change(before, after) {
-  const s = after.signals;
-  const days = s?.activeDays ?? 0;
-  const total = s?.total ?? 0;
-  const commits = total ? `${total.toLocaleString()} commit${total === 1 ? '' : 's'}` : `${days} active day${days === 1 ? '' : 's'}`;
-  if (!before) return total ? `First year · ${commits}` : 'First year';
-  if (after.gate === 'dormant') return days ? `Quiet year · ${days} active day${days === 1 ? '' : 's'}` : 'Quiet year';
-  if (after.gate === 'sporadic') return `Light year · ${commits}`;
-  if (after.family === before.family && after.stage.id !== before.stage.id) {
-    return `${before.stage.name} → ${after.stage.name}`;
-  }
-  if (after.family === 'ditto') return `Mostly forks · ${commits}`;
-  if (after.topLanguage && days) return `${after.topLanguage} · ${days} active day${days === 1 ? '' : 's'}`;
-  if (after.stage.id === before.stage.id) return `Still ${after.stage.name} · ${commits}`;
-  return days ? `${days} active day${days === 1 ? '' : 's'} · ${commits}` : after.ability;
+// The two lines under a year's card, in the same shape every year so cards can be compared.
+export function yearStats(card) {
+  const days = card.signals?.activeDays ?? 0;
+  const total = card.signals?.total ?? 0;
+  return [
+    [card.topLanguage, `${days} active day${days === 1 ? '' : 's'}`].filter(Boolean).join(' · '),
+    `${total.toLocaleString('en-US')} contribution${total === 1 ? '' : 's'}`,
+  ];
+}
+
+// The year with the highest level (the latest one on a tie). One year alone has no peak.
+export function peakYear(cards) {
+  return cards.length > 1 ? cards.reduce((best, c) => (c.level >= best.level ? c : best)).year : null;
 }
 
 // The line under a year's card: only what the card doesn't already say, so often nothing.

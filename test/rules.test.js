@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assign, isShiny, levelOf, readSignals } from '../js/rules.js';
+import { assign, isShiny, levelOf, readSignals, statMeanings } from '../js/rules.js';
 import { FAMILIES } from '../js/species.js';
 import { parseUsername } from '../js/github.js';
 import { DEMOS, demoProfile } from '../js/demo.js';
@@ -138,4 +138,9 @@ test('every family has a demo that really earns it', () => {
     }
   }
   assert.equal(parseUsername(demoProfile('eevee').user.login), null);
+});
+
+test('every stat has an explanation', () => {
+  const r = run({}, [repo()], [push(1)]);
+  for (const yearOnly of [true, false]) assert.deepEqual(Object.keys(statMeanings(yearOnly)), Object.keys(r.stats));
 });

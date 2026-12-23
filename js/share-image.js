@@ -2,7 +2,7 @@
 import { FAMILIES, TYPE_COLOURS, artworkUrl } from './species.js';
 import { loadImage } from './card-image.js';
 import { lead } from './lead.js';
-import { change } from './years.js';
+import { peakYear, yearStats } from './years.js';
 
 const W = 1080, H = 1350, M = 64;
 const DISPLAY = '"Dela Gothic One", "Arial Black", sans-serif';
@@ -97,9 +97,11 @@ export async function journeyImage(s, { field, ink }) {
   const n = cards.length;
   const cols = n <= 2 ? n : n <= 6 ? 3 : n <= 16 ? 4 : 5;
   const rows = Math.ceil(n / cols);
-  const gap = 16;
+  const gap = 34; // room for the arrow between years
   const tileW = (W - 2 * M - gap * (cols - 1)) / cols;
-  const tileH = cols <= 3 ? 280 : cols === 4 ? 236 : 204;
+  const big = cols <= 3;
+  const tileH = big ? 440 : 372;
+  const peak = peakYear(cards);
   const topY = 204;
   const height = Math.max(760, topY + rows * tileH + (rows - 1) * gap + 84);
 
@@ -136,38 +138,74 @@ export async function journeyImage(s, { field, ink }) {
     const x = M + col * (tileW + gap);
     const y = topY + row * (tileH + gap);
     const tc = TYPE_COLOURS[card.stage.types[0]];
-    const artH = Math.round(tileH * 0.54);
+    const artH = big ? 222 : 170;
+    const current = card.year === new Date().getFullYear();
+
+    // an arrow from the year before; at the start of a row it comes in from the margin
+    if (i) text('→', x - gap / 2, y + artH / 2 + 10, 30, { weight: 800, align: 'center', max: gap });
 
     box(x, y, tileW, tileH, 20, tc.panel);
     c.save();
     c.beginPath();
     c.roundRect(x, y, tileW, artH, [20, 20, 0, 0]);
     c.clip();
-    c.fillStyle = tc.panel;
-    c.fillRect(x, y, tileW, artH);
     c.globalAlpha = 0.55;
     c.fillStyle = tc.field;
     c.fillRect(x, y, tileW, artH);
+    c.globalAlpha = 0.6;
+    c.fillStyle = '#fff';
+    c.beginPath();
+    c.arc(x + tileW / 2, y + artH / 2 + 8, Math.min(tileW, artH) * 0.4, 0, Math.PI * 2);
+    c.fill();
     c.restore();
 
     const art = arts[i];
     if (art) {
-      const sArt = Math.min(tileW - 24, artH - 16);
+      const sArt = Math.min(tileW - 6, artH + 4);
       c.drawImage(art, x + (tileW - sArt) / 2, y + (artH - sArt) / 2, sArt, sArt);
     }
 
+    const pill = (str, px, py, fill, colour, right = false) => {
+      c.font = `800 15px ${BODY}`;
+      const w = c.measureText(str).width + 20;
+      box(right ? px - w : px, py, w, 26, 13, fill);
+      text(str, (right ? px - w : px) + 10, py + 18, 15, { weight: 800, fill: colour, max: w });
+    };
+    if (current) {
+      c.strokeStyle = '#d7261e'; c.lineWidth = 7;
+      c.beginPath(); c.roundRect(x, y, tileW, tileH, 20); c.stroke();
+      pill('Current form', x + 10, y + 10, '#d7261e', '#fff');
+    }
+    // under "Current form" when both are there, so they never collide in a narrow tile
+    [card.year === peak && ['Peak year', tc.ink, '#fff'], card.rarity !== 'Common' && [card.rarity, '#ffc629', '#3a2a00'], card.shiny && ['✦ Shiny', '#fff', '#3a2a00']]
+      .filter(Boolean)
+      .forEach(([str, fill, colour], n) => pill(str, x + tileW - 10, y + (current ? 42 : 10) + n * 32, fill, colour, true));
+
     const pad = 14;
     const maxW = tileW - pad * 2;
-    const yearSize = cols <= 3 ? 20 : 17;
-    const nameSize = cols <= 3 ? 26 : 21;
-    const metaSize = cols <= 3 ? 17 : 15;
-    const textTop = y + artH + (cols <= 3 ? 28 : 24);
-    text(String(card.year), x + pad, textTop, yearSize, { font: DISPLAY, weight: 400, fill: tc.ink, max: maxW });
-    text(card.stage.name, x + pad, textTop + (cols <= 3 ? 28 : 23), nameSize, { font: DISPLAY, weight: 400, fill: tc.ink, max: maxW });
-    text(`Lv. ${card.level}`, x + pad, textTop + (cols <= 3 ? 52 : 44), metaSize, { weight: 700, fill: tc.ink, max: maxW });
-    c.save();
-    c.globalAlpha = 0.8;
-    text(change(cards[i - 1] ?? null, card), x + pad, textTop + (cols <= 3 ? 74 : 63), metaSize, { weight: 500, fill: tc.ink, max: maxW });
+    let ty = y + artH + 30;
+    const line = (str, size, step, opts = {}) => { text(str, x + pad, ty, size, { fill: tc.ink, max: maxW, ...opts }); ty += step; };
+    line(current ? `${card.year} so far` : String(card.year), big ? 20 : 17, big ? 32 : 28, { font: DISPLAY, weight: 400 });
+    line(card.stage.name, big ? 28 : 23, 14, { font: DISPLAY, weight: 400 });
+
+    let cx = x + pad;
+    for (const t of card.stage.types) {
+      const name = t[0].toUpperCase() + t.slice(1);
+      c.font = `800 15px ${BODY}`;
+      const w = c.measureText(name).width + 20;
+      box(cx, ty, w, 26, 13, tc.ink);
+      text(name, cx + 10, ty + 18, 15, { weight: 800, fill: '#fff', max: w });
+      cx += w + 6;
+    }
+    ty += 58;
+    line(`Lv. ${card.level}`, big ? 24 : 21, 12, { weight: 800 });
+    c.save(); c.globalAlpha = 0.18; box(x + pad, ty, maxW, 10, 5, tc.ink); c.restore();
+    box(x + pad, ty, Math.max(10, (maxW * card.level) / 100), 10, 5, tc.ink);
+    ty += 38;
+    const [stat, total] = yearStats(card);
+    line(stat, big ? 18 : 16, 25, { weight: 700 });
+    c.save(); c.globalAlpha = 0.8;
+    line(total, big ? 17 : 15, 0, { weight: 500 });
     c.restore();
   });
 

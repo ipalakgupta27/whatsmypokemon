@@ -1,12 +1,12 @@
 import { FAMILIES, TYPE_COLOURS, artworkUrl, spriteUrl } from './species.js';
-import { assign } from './rules.js';
+import { assign, statMeanings } from './rules.js';
 import { LookupError, compareWithLast, lookup, parseUsername, quota } from './github.js';
 import { DEMOS, demoProfile } from './demo.js';
 import { cardImage } from './card-image.js';
 import { journeyImage } from './share-image.js';
 import { lead } from './lead.js';
-import { SITE, xIntent } from './share-links.js';
-import { CalendarError, calendar, change, columns, timeline } from './years.js';
+import { SITE, appIntents, xIntent } from './share-links.js';
+import { CalendarError, calendar, columns, peakYear, timeline, yearStats } from './years.js';
 
 const $ = (id) => document.getElementById(id);
 const thisYear = new Date().getFullYear();
@@ -99,6 +99,7 @@ function render(r, data) {
   art.addEventListener('error', () => { art.className = 'pixel'; art.src = spriteUrl(r.stage.id); }, { once: true });
   const name = el('h2', { textContent: r.stage.name, tabIndex: -1 });
 
+  const meanings = statMeanings(r.signals.yearOnly);
   const showBreakdown = !r.year || r.year === thisYear;
   const card = el('article', { className: 'card' },
     el('div', { className: 'who' },
@@ -109,9 +110,11 @@ function render(r, data) {
       el('p', { className: 'next reveal', textContent: r.stage.branchWhy ? `Branched from Eevee through ${r.stage.branchWhy}.` : r.next })),
     showBreakdown && el('div', { className: 'facts reveal' },
       section(`Why ${r.stage.name}`, el('ul', { className: 'receipts' }, ...r.receipts.map((t) => el('li', { textContent: t })))),
-      section('Stats', el('dl', { className: 'stats' }, ...Object.entries(r.stats).map(([k, v]) => {
+      section('Stats', el('dl', { className: 'stats' }, ...Object.entries(r.stats).map(([k, v], i) => {
         const fill = el('i'); fill.style.width = `${v}%`;
-        return el('div', {}, el('dt', { textContent: k }), el('dd', { className: 'bar', ariaHidden: 'true' }, fill), el('dd', { textContent: v }));
+        const ask = el('button', { className: 'ask', type: 'button' }, k, el('i', { ariaHidden: 'true', textContent: '?' }));
+        ask.setAttribute('aria-describedby', `stat-${i}`);
+        return el('div', {}, el('dt', {}, ask, el('span', { id: `stat-${i}`, className: 'tip', role: 'tooltip', textContent: meanings[k] })), el('dd', { className: 'bar', ariaHidden: 'true' }, fill), el('dd', { textContent: v }));
       }))),
       el('div', { className: 'pair' },
         section('Nature', el('strong', { textContent: r.nature }), el('p', { textContent: `Because this trainer ${r.nature === 'Timid' ? `has ${r.natureWhy}` : r.natureWhy}.` })),
@@ -138,7 +141,7 @@ function render(r, data) {
   // Share opens a few ways to post the card. X can't take an image through its post link, so the poster
   // is saved at the same moment, ready to attach. Phones that have a share sheet also get "More apps".
   const share = data.demo ? null : el('button', { className: 'solid', type: 'button', textContent: 'Share', ariaExpanded: 'false', ariaHasPopup: 'true' });
-  let menu = null;
+  let menu = null, apps = null;
   if (share) {
     const posterName = `${r.login}-${r.stage.name.toLowerCase()}${r.year ? `-${r.year}` : ''}-share.png`;
     let made = null;
@@ -160,26 +163,29 @@ function render(r, data) {
             await poster();
             status.textContent = (await copyJob)
               ? 'X is open with your caption. Share card copied to clipboard — paste it into your post.'
-              : 'X is open with your caption. Use Save image to attach the share card to your post.';
-          } catch { status.textContent = "X is open, but the share card couldn't be made. Use Save image to try again."; }
+              : 'X is open with your caption. Use Download PNG to attach the share card to your post.';
+          } catch { status.textContent = "X is open, but the share card couldn't be made. Use Download PNG to try again."; }
         }),
       ];
-      if (navigator.share) {
-        options.push(option('More apps...', 'quiet', () => nativeShare({ poster, posterName, text: `${words()} ${SITE}`, status, scope: 'card' })));
+      // "Other apps" is the system share sheet. A browser without one gets a row of apps to pick from instead.
+      const other = option('Other apps', 'quiet', () => {
+        if (navigator.share) return nativeShare({ poster, posterName, text: `${words()} ${SITE}`, status, scope: 'card' });
+        apps.hidden = !apps.hidden;
+        other.setAttribute('aria-expanded', String(!apps.hidden));
+      });
+      if (!navigator.share) {
+        other.setAttribute('aria-expanded', 'false');
+        apps = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Other apps' },
+          ...appIntents(words(), SITE).map(([name, href]) => option(name, 'quiet', async () => {
+            track('share_app', { scope: 'card', app: name });
+            const copyJob = copyPng(poster); // started while the page is focused, so the card can be pasted in
+            window.open(href, '_blank', 'noopener');
+            status.textContent = (await copyJob) ? `${name} is open. Share card copied to clipboard, so you can paste it in.` : `${name} is open with your link.`;
+          })));
       }
-      options.push(
-        option('Save image', 'quiet', async () => {
-          track('save_image', { scope: 'card' });
-          status.textContent = 'Making your share card…';
-          try { saveBlob(await poster(), posterName); status.textContent = 'Share card saved.'; }
-          catch { status.textContent = "Couldn't make the share card. Try again."; }
-        }),
-        option('Copy caption and link', 'quiet', async () => {
-          try { await navigator.clipboard.writeText(`${words()} ${SITE}`); status.textContent = 'Caption and link copied.'; }
-          catch { status.textContent = `Copy blocked. The link is ${SITE}`; }
-        }));
+      options.push(other);
       menu = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Share options' }, ...options);
-      share.onclick = () => { menu.hidden = !menu.hidden; share.setAttribute('aria-expanded', String(!menu.hidden)); };
+      share.onclick = () => { menu.hidden = !menu.hidden; if (apps && menu.hidden) apps.hidden = true; share.setAttribute('aria-expanded', String(!menu.hidden)); };
     }
   }
   const cardUrl = data.demo ? SITE : `${SITE}?u=${encodeURIComponent(r.login)}`;
@@ -198,7 +204,8 @@ function render(r, data) {
     ...(data.demo ? [demoBar(r.family)] : []),
     ...(changed ? [el('p', { className: 'change', textContent: changed })] : []),
     card, el('div', { className: 'actions' }, ...(saved ? [saved] : []), download, share, copy),
-    ...(menu ? [menu] : []));
+    ...(menu ? [menu] : []),
+    ...(apps ? [apps] : []));
   $('result').hidden = false;
   document.body.classList.add('found');
   document.querySelector('h1 a').setAttribute('href', './');
@@ -223,20 +230,30 @@ function render(r, data) {
 // What the page is showing: the lookup, and a card for every year if the calendar could be read.
 let session = null;
 
-function yearTile(card, prev) {
+function yearTile(card, peak) {
   const c = TYPE_COLOURS[card.stage.types[0]];
   const art = el('img', { alt: '', src: artworkUrl(card.stage.id, card.shiny), loading: 'lazy' });
   art.addEventListener('error', () => { art.className = 'pixel'; art.src = spriteUrl(card.stage.id); }, { once: true });
-  const extra = [card.shiny && '✦ Shiny', card.rarity !== 'Common' && card.rarity].filter(Boolean).join(' · ');
   const latest = card.year === thisYear;
-  const li = el('li', { className: 'tile' },
+  const pills = [
+    card.year === peak && el('i', { className: 'peak', textContent: 'Peak year' }),
+    card.rarity !== 'Common' && el('i', { className: 'gold', textContent: card.rarity }),
+    card.shiny && el('i', { textContent: '✦ Shiny' }),
+  ].filter(Boolean);
+  const bar = el('span', { className: 'xp', ariaHidden: 'true' }, el('i', {}));
+  bar.firstChild.style.width = `${card.level}%`;
+  const [stat, total] = yearStats(card);
+  const li = el('li', { className: latest ? 'tile current' : 'tile' },
     el('div', { className: 'tile-body' },
       el('span', { className: 'tile-art' }, art),
+      latest && el('span', { className: 'ribbon', textContent: 'Current form' }),
+      pills.length ? el('span', { className: 'pills' }, ...pills) : null,
       el('span', { className: 'when', textContent: latest ? `${card.year} so far` : String(card.year) }),
       el('b', { textContent: card.stage.name }),
-      el('span', { textContent: `Lv. ${card.level}` }),
-      extra && el('span', { textContent: extra }),
-      el('span', { className: 'was', textContent: change(prev, card) })));
+      el('span', { className: 'chips' }, ...card.stage.types.map((t) => el('i', { textContent: t }))),
+      el('span', { className: 'level', textContent: `Lv. ${card.level}` }, bar),
+      el('span', { className: 'stat', textContent: stat }),
+      el('span', { className: 'was', textContent: total })));
   li.style.setProperty('--f', c.field); li.style.setProperty('--p', c.panel); li.style.setProperty('--i', c.ink);
   return li;
 }
@@ -301,7 +318,7 @@ function showYears(s) {
       catch { status.textContent = `Copy blocked. The link is ${yearUrl}`; }
     }
   });
-  const tiles = el('ul', { className: 'tiles' }, ...s.cards.map((c, i) => yearTile(c, s.cards[i - 1] ?? null)));
+  const tiles = el('ul', { className: 'tiles' }, ...s.cards.map((c) => yearTile(c, peakYear(s.cards))));
   tiles.style.setProperty('--wide', columns(n, 5));
   tiles.style.setProperty('--mid', columns(n, 4));
   host.hidden = false;

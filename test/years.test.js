@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { timeline, yearData, change, columns } from '../js/years.js';
+import { timeline, yearData, columns, peakYear, yearStats } from '../js/years.js';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const ago = (d) => new Date(NOW - d * 864e5).toISOString();
@@ -64,10 +64,16 @@ test('the current year is read up to today and keeps recent events for people-wo
 test('each card says what happened that year', () => {
   const cards = timeline(data(), { 2023: days(2023, 150), 2024: days(2024, 150), 2025: [], 2026: days(2026, 150) }, NOW);
   assert.match(cards[0].next, /first year/i);
-  assert.match(change(null, cards[0]), /^First year/);
-  assert.match(change(cards[0], { ...cards[0], topLanguage: null }), /^Still /);
-  assert.match(change(cards[1], cards[2]), /^Quiet year/);
+  for (const c of cards) assert.match(yearStats(c)[0], /^(.+ · )?\d+ active days?$/);
+  assert.deepEqual(yearStats({ topLanguage: null, signals: { activeDays: 1, total: 1 } }), ['1 active day', '1 contribution']);
 });
+
+test('the peak year is the highest level, the latest on a tie, and needs two years', () => {
+  assert.equal(peakYear([{ year: 1, level: 9 }, { year: 2, level: 64 }, { year: 3, level: 5 }]), 2);
+  assert.equal(peakYear([{ year: 1, level: 5 }, { year: 2, level: 5 }]), 2);
+  assert.equal(peakYear([{ year: 1, level: 5 }]), null);
+});
+
 
 test('no year is left alone on the last row', () => {
   assert.equal(columns(7, 5), 4);

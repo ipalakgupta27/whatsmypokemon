@@ -346,6 +346,16 @@ function movesFor(s) {
   return moves;
 }
 
+// What each stat measures, in plain words. Keep in step with `stats` in assign().
+export const statMeanings = (yearOnly) => ({
+  HP: yearOnly ? 'Staying power: how many days you were active this year.' : 'Staying power: how old your account is, and how often you\'re active.',
+  Attack: `Output: how many repos you ${yearOnly ? 'worked on this year' : 'have'}, and how much you push.`,
+  Defense: 'Upkeep: repos you\'ve kept going for over a year, plus recent releases.',
+  'Sp. Atk': yearOnly ? 'Reach: stars and forks on repos you made this year.' : 'Reach: stars and forks on your repos, plus your followers.',
+  'Sp. Def': 'Teamwork: reviews, comments and pull requests to other people\'s repos in the last 30 days.',
+  Speed: 'Momentum: how recently you were active, and on how many days.',
+});
+
 // `opts.minLevel` keeps a yearly card from ever dropping below the year before.
 export function assign(data, now = Date.now(), opts = {}) {
   const s = readSignals(data, now, opts);

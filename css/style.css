@@ -481,14 +481,76 @@ h3 {
 }
 
 .stats div {
+  position: relative;
   display: grid;
-  grid-template-columns: 5.2rem 1fr 2.4rem;
+  grid-template-columns: 6.4rem 1fr 2.4rem;
   align-items: center;
   gap: .75rem;
 }
 
 .stats dt {
   font-weight: 700;
+}
+
+.ask {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.ask i {
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--track);
+  font-style: normal;
+  font-weight: 800;
+  font-size: .75rem;
+  line-height: 1;
+}
+
+.stats div:is(:hover, :focus-within) .ask i {
+  background: var(--ink);
+  color: #fff;
+}
+
+.tip {
+  position: absolute;
+  bottom: calc(100% + .35rem);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: min(100%, 24rem);
+  padding: .55rem .85rem .6rem;
+  border-radius: .8rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: .95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s;
+}
+
+.stats div:hover .tip,
+.stats div:not(:hover) .ask:focus-visible+.tip {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* one at a time: pointing at another row hides the one left open by the keyboard */
+.stats:has(div:hover) div:not(:hover) .tip {
+  visibility: hidden;
 }
 
 .stats dd:last-child {
@@ -577,6 +639,15 @@ h3 {
   background: color-mix(in srgb, #fff 65%, var(--field));
 }
 
+.share-menu:not([hidden]) {
+  max-width: 76rem;
+  margin: .75rem auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .75rem;
+}
+
 .saved {
   margin: 0 auto 0 0;
   text-align: left;
@@ -635,7 +706,7 @@ h3 {
 .tiles {
   display: grid;
   grid-template-columns: repeat(var(--wide), minmax(0, 1fr));
-  gap: .9rem;
+  gap: 1.1rem 1.6rem;
 }
 
 .tile {
@@ -643,7 +714,23 @@ h3 {
   background: var(--p);
   color: var(--i);
   border-radius: 1.2rem;
-  overflow: hidden;
+}
+
+/* an arrow from the year before; at the start of a row it comes in from the margin */
+.tile+.tile::before {
+  content: '→';
+  position: absolute;
+  top: 4.4rem;
+  right: 100%;
+  width: 1.6rem;
+  text-align: center;
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: var(--ink);
+}
+
+.tile.current {
+  box-shadow: 0 0 0 4px #d7261e;
 }
 
 .tile-body {
@@ -653,13 +740,13 @@ h3 {
   height: 100%;
 }
 
-.tile-body>span:not(.tile-art, .pills),
+.tile-body>span:not(.tile-art, .pills, .ribbon),
 .tile b {
   padding: 0 .9rem;
   overflow-wrap: anywhere;
 }
 
-.tile-body>span:not(.tile-art, .pills) {
+.tile-body>span:not(.tile-art, .pills, .ribbon) {
   font-weight: 700;
   font-size: .95rem;
 }
@@ -674,9 +761,22 @@ h3 {
 .tile-art {
   display: grid;
   place-items: center;
+  position: relative;
+  isolation: isolate;
   margin-bottom: .6rem;
-  padding: .8rem;
+  padding: .35rem;
+  border-radius: 1.2rem 1.2rem 0 0;
   background: color-mix(in srgb, var(--f) 55%, var(--p));
+}
+
+.tile-art::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  height: 80%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .6);
 }
 
 .tile .when {
@@ -704,8 +804,63 @@ h3 {
   font-size: .8rem;
 }
 
+/* under the ribbon on the current year, so the two never collide */
+.tile.current .pills {
+  top: 2.4rem;
+}
+
 .pills .gold {
   background: #ffc629;
+}
+
+.pills .peak {
+  background: var(--i);
+  color: #fff;
+}
+
+.ribbon {
+  position: absolute;
+  top: .6rem;
+  left: .6rem;
+  padding: .1rem .65rem .15rem;
+  border-radius: 1rem;
+  background: #d7261e;
+  color: #fff;
+  font-weight: 800;
+  font-size: .8rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  margin: .35rem 0 .45rem;
+}
+
+.chips i {
+  padding: .05rem .6rem .1rem;
+  border-radius: 1rem;
+  background: var(--i);
+  color: #fff;
+  font-style: normal;
+  font-size: .8rem;
+  text-transform: capitalize;
+}
+
+.xp {
+  display: block;
+  height: .5rem;
+  margin: .2rem 0 .55rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--i) 18%, transparent);
+  overflow: hidden;
+}
+
+.xp i {
+  display: block;
+  height: 100%;
+  border-radius: 1rem;
+  background: var(--i);
 }
 
 .tile .was {
@@ -720,7 +875,7 @@ h3 {
 
 .tile img {
   width: 100%;
-  max-width: 9rem;
+  max-width: 11rem;
   aspect-ratio: 1;
   object-fit: contain;
 }
@@ -845,7 +1000,12 @@ footer p {
 @media (max-width: 700px) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .6rem;
+    gap: 1rem 1.25rem;
+  }
+
+  .tile+.tile::before {
+    width: 1.25rem;
+    font-size: 1rem;
   }
 
   /* an odd one out takes the whole row */
@@ -880,6 +1040,11 @@ footer p {
 
   .tile b {
     font-size: 1.1rem;
+  }
+
+  .tile-body>span:is(.stat, .was) {
+    padding: 0 .7rem;
+    font-size: .8rem;
   }
 
   .tile-art {
