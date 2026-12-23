@@ -496,12 +496,45 @@ body.found #quota {
   animation: twinkle 1.8s ease-in-out infinite;
 }
 
-.shine i:nth-of-type(1) { top: 8%; left: 8%; }
-.shine i:nth-of-type(2) { top: 2%; right: 18%; font-size: 1.3rem; animation-delay: .3s; }
-.shine i:nth-of-type(3) { top: 45%; left: 1%; font-size: 1.2rem; animation-delay: .9s; }
-.shine i:nth-of-type(4) { top: 36%; right: 3%; font-size: 2.4rem; animation-delay: .6s; }
-.shine i:nth-of-type(5) { bottom: 8%; left: 20%; font-size: 1.6rem; animation-delay: 1.2s; }
-.shine i:nth-of-type(6) { bottom: 12%; right: 12%; font-size: 1.2rem; animation-delay: 1.5s; }
+.shine i:nth-of-type(1) {
+  top: 8%;
+  left: 8%;
+}
+
+.shine i:nth-of-type(2) {
+  top: 2%;
+  right: 18%;
+  font-size: 1.3rem;
+  animation-delay: .3s;
+}
+
+.shine i:nth-of-type(3) {
+  top: 45%;
+  left: 1%;
+  font-size: 1.2rem;
+  animation-delay: .9s;
+}
+
+.shine i:nth-of-type(4) {
+  top: 36%;
+  right: 3%;
+  font-size: 2.4rem;
+  animation-delay: .6s;
+}
+
+.shine i:nth-of-type(5) {
+  bottom: 8%;
+  left: 20%;
+  font-size: 1.6rem;
+  animation-delay: 1.2s;
+}
+
+.shine i:nth-of-type(6) {
+  bottom: 12%;
+  right: 12%;
+  font-size: 1.2rem;
+  animation-delay: 1.5s;
+}
 
 .hiding .shine i {
   visibility: hidden;
@@ -587,7 +620,6 @@ h3 {
   background: none;
   font-weight: 700;
   white-space: nowrap;
-  cursor: help;
 }
 
 .ask i {
@@ -601,9 +633,10 @@ h3 {
   font-weight: 800;
   font-size: .75rem;
   line-height: 1;
+  cursor: help;
 }
 
-.stats div:is(:hover, :focus-within) .ask i {
+.ask:is(:focus-visible, :has(i:hover)) i {
   background: var(--ink);
   color: #fff;
 }
@@ -628,14 +661,16 @@ h3 {
   transition: opacity .15s;
 }
 
-.stats div:hover .tip,
-.stats div:not(:hover) .ask:focus-visible+.tip {
+
+.ask:has(i:hover)+.tip,
+.ask:focus-visible+.tip {
   visibility: visible;
   opacity: 1;
 }
 
-/* one at a time: pointing at another row hides the one left open by the keyboard */
-.stats:has(div:hover) div:not(:hover) .tip {
+
+/* one at a time: pointing at another ? hides the one left open by the keyboard */
+.stats:has(.ask i:hover) .ask:not(:has(i:hover))+.tip {
   visibility: hidden;
 }
 
@@ -871,7 +906,7 @@ h3 {
 
 /* an arrow from the year before; at the start of a row it comes in from the margin */
 .tile+.tile::before {
-  content: '→';
+  /* content: '→'; */
   position: absolute;
   top: 4.4rem;
   right: 100%;

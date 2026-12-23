@@ -147,9 +147,6 @@ export async function journeyImage(s, { field, ink }) {
     const artH = big ? 222 : 170;
     const current = card.year === new Date().getFullYear();
 
-    // an arrow from the year before; at the start of a row it comes in from the margin
-    if (i) text('→', x - gap / 2, y + artH / 2 + 10, 30, { weight: 800, align: 'center', max: gap });
-
     if (current) {
       c.save();
       c.shadowColor = 'rgba(0, 0, 0, .26)';
