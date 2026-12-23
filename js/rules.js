@@ -301,7 +301,7 @@ function receiptsFor(family, s) {
   const group = (k, label) => s.mix[k].n && `${fmt(s.mix[k].n)} of ${plural(s.langRepos, 'repo')} in ${label}`;
   const topic = (n, label) => n && `${fmt(n)} of ${plural(s.ownRead, 'original repo')} ${label}`;
   const r = {
-    active: s.activeDays && (s.label ? `Active on ${fmt(s.activeDays)} days in ${s.label}` : `${s.covered < 7 ? `100+ public events in ${plural(s.covered, 'day')}` : `Active on ${fmt(s.activeDays)} of the last ${s.covered} days`}`),
+    active: s.activeDays && (s.label ? `Active on ${plural(s.activeDays, 'day')} in ${s.label}` : `${s.covered < 7 ? `100+ public events in ${plural(s.covered, 'day')}` : `Active on ${fmt(s.activeDays)} of the last ${s.covered} days`}`),
     pushes: s.pushes && (s.label ? `${plural(s.total ?? s.pushes, 'public contribution')} in ${s.label}` : `${plural(s.pushes, 'public push', 'public pushes')} in the last ${plural(s.covered, 'day')}`),
     repos: s.label && s.yearOnly ? `${plural(s.publicRepos, 'repo')} worked on in ${s.label}` : `${plural(s.publicRepos, 'public repo')}`,
     langs: s.topLangs.length && `${plural(s.topLangs.length, 'language')} across original repos`,
