@@ -86,7 +86,7 @@ export async function shareImage(r, { field, panel, ink }, cards = null) {
   } else {
     r.receipts.slice(0, 2).forEach((line, i) => text(line, M, 1204 + i * 52, 30, { max: W - 2 * M - 16 }));
   }
-  text('Unofficial fan project · Based on public GitHub activity · whatsmypokemon.palak.wiki', W / 2, 1330, 22, { weight: 700, align: 'center', max: W - 2 * M });
+  text('Based on public GitHub activity · whatsmypokemon.palak.wiki', W / 2, 1330, 22, { weight: 700, align: 'center', max: W - 2 * M });
 
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('No image'))), 'image/png'));
 }
@@ -98,12 +98,15 @@ export async function journeyImage(s, { field, ink }) {
   const cols = n <= 2 ? n : n <= 6 ? 3 : n <= 16 ? 4 : 5;
   const rows = Math.ceil(n / cols);
   const gap = 34; // room for the arrow between years
-  const tileW = (W - 2 * M - gap * (cols - 1)) / cols;
+  // One or two years would stretch into banners, so those are drawn as upright cards, scaled up and centred.
+  const zoom = n === 1 ? 1.9 : n === 2 ? 1.5 : 1;
+  const tileW = n === 1 ? 360 : n === 2 ? 300 : (W - 2 * M - gap * (cols - 1)) / cols;
+  const left = (W - (cols * tileW + (cols - 1) * gap) * zoom) / 2;
   const big = cols <= 3;
-  const tileH = big ? 440 : 372;
+  const tileH = big ? 452 : 394;
   const peak = peakYear(cards);
   const topY = 204;
-  const height = Math.max(760, topY + rows * tileH + (rows - 1) * gap + 84);
+  const height = Math.max(760, topY + rows * tileH * zoom + (rows - 1) * gap + 84);
 
   const [arts] = await Promise.all([
     Promise.all(cards.map((k) => loadImage(artworkUrl(k.stage.id, k.shiny)).catch(() => null))),
@@ -130,13 +133,16 @@ export async function journeyImage(s, { field, ink }) {
 
   const families = new Set(cards.map((k) => k.family));
   text(`@${s.login}’s journey`, M, 146, 54, { font: DISPLAY, weight: 400, max: W - 2 * M });
-  text(`${n} ${n === 1 ? 'year' : 'years'} (${cards[0].year}–${cards.at(-1).year}) · ${families.size} of ${Object.keys(FAMILIES).length} families`, M, 182, 26, { max: W - 2 * M });
+  text(`${n} ${n === 1 ? 'year' : 'years'} (${n === 1 ? cards[0].year : `${cards[0].year}–${cards.at(-1).year}`}) · ${families.size} of ${Object.keys(FAMILIES).length} families`, M, 182, 26, { max: W - 2 * M });
 
   cards.forEach((card, i) => {
     const col = i % cols;
     const row = Math.floor(i / cols);
-    const x = M + col * (tileW + gap);
-    const y = topY + row * (tileH + gap);
+    // everything below is drawn from the tile's own corner, so zoom scales the whole card
+    const x = 0, y = 0;
+    c.save();
+    c.translate(left + col * (tileW + gap) * zoom, topY + row * (tileH + gap));
+    c.scale(zoom, zoom);
     const tc = TYPE_COLOURS[card.stage.types[0]];
     const artH = big ? 222 : 170;
     const current = card.year === new Date().getFullYear();
@@ -207,10 +213,11 @@ export async function journeyImage(s, { field, ink }) {
     c.save(); c.globalAlpha = 0.8;
     line(total, big ? 17 : 15, 0, { weight: 500 });
     c.restore();
+    c.restore();
   });
 
   const footY = height - 30;
-  text('Unofficial fan project. Based on public GitHub activity.', M, footY, 20, { max: W - 2 * M });
+  text('Based on public GitHub activity.', M, footY, 20, { max: W - 2 * M });
 
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('No image'))), 'image/png'));
 }

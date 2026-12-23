@@ -77,10 +77,31 @@ function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
 }
 
-function caption(r, cards) {
-  const span = cards && cards.length > 1 ? ` (${cards.length} years since ${cards[0].year})` : '';
-  const when = r.year && r.year !== thisYear ? `My ${r.year} dev Pokémon was` : 'My dev Pokémon is';
-  return `${when} ${r.stage.name} — Lv. ${r.level}${r.shiny ? ' ✦ Shiny' : ''}${span}.\n\nWho's yours?`;
+const TYPE_EMOJI = {
+  electric: '⚡', normal: '⭐', fairy: '✨', psychic: '🔮', dark: '🌙',
+  water: '💧', fire: '🔥', grass: '🌿', ice: '❄️', ghost: '👻',
+  steel: '⚙️', bug: '🐛', dragon: '🐉', poison: '🧪', flying: '🪽',
+};
+
+function caption(r) {
+  const name = r.stage.name;
+  const lv = r.level;
+  const type = r.stage.types[0];
+  const emoji = TYPE_EMOJI[type] ?? '✨';
+  const shiny = r.shiny ? ' (Shiny ✦)' : '';
+  const past = r.year && r.year !== thisYear ? ` in ${r.year}` : '';
+  const variants = [
+    `My dev Pokémon${past} is ${name}${shiny} ${emoji} Level ${lv}. Pretty solid, right? Who's yours?`,
+    `Apparently, I'm a ${name} dev${past}.${shiny} ${emoji} Lv. ${lv} and ready to ship. Who did you get?`,
+    `My dev Pokémon${past} is ${name}${shiny} (Lv. ${lv}). ${emoji} Who's your coding companion?`,
+    `${lv} levels of pure ${type} energy. My dev Pokémon${past} is ${name}${shiny}. ${emoji} What's yours, fellow devs?`,
+    `${name}${shiny}. Lv. ${lv}. ${type[0].toUpperCase() + type.slice(1)} energy. ${emoji} That's my dev Pokémon${past}. What's yours?`,
+    `Not all heroes wear capes. Some evolve into ${name}${shiny}${past}. ${emoji} Lv. ${lv}!`,
+    `Took the dev Pokémon test and got a Lv. ${lv} ${name}${shiny}${past}! ${emoji} Drop yours below!`,
+    `Time to reveal our developer Pokémon. Mine's ${name}${shiny}${past} ${emoji} Who are you getting?`,
+    `Debugging with ${type} energy. ${emoji} My dev Pokémon${past} is ${name}${shiny} (Lv. ${lv}).`,
+  ];
+  return variants[Math.floor(Math.random() * variants.length)];
 }
 
 function badges(r) {
