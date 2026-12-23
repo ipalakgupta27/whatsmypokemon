@@ -19,7 +19,7 @@ export async function shareImage(r, { field, panel, ink }, cards = null) {
   const [art, ...thumbs] = await Promise.all([
     loadImage(artworkUrl(r.stage.id, r.shiny)),
     ...(strip ?? []).map((k) => loadImage(artworkUrl(k.stage.id, k.shiny)).catch(() => null)),
-    ...[`400 90px ${DISPLAY}`, `700 30px ${BODY}`, `800 30px ${BODY}`].map((f) => document.fonts.load(f, 'Pokémon').catch(() => {})),
+    ...[`400 90px ${DISPLAY}`, `700 30px ${BODY}`, `800 30px ${BODY}`].map((f) => document.fonts.load(f, 'Pokémon').catch(() => { })),
   ]);
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   const c = canvas.getContext('2d');
@@ -43,7 +43,7 @@ export async function shareImage(r, { field, panel, ink }, cards = null) {
 
   // header
   c.font = `800 24px ${BODY}`;
-  const label = 'DEV POKÉMON';
+  const label = 'WHATS MY POKEMON';
   box(M, 52, c.measureText(label).width + 44, 52, 26, ink);
   text(label, M + 22, 87, 24, { weight: 800, fill: '#fff' });
   const past = r.year && r.year !== new Date().getFullYear();
@@ -57,7 +57,7 @@ export async function shareImage(r, { field, panel, ink }, cards = null) {
   text(`Lv. ${r.level}`, M, 1052, 64, { font: DISPLAY, weight: 400, max: 360 });
   text(r.ability, W - M, 1052, 34, { align: 'right', max: 520 });
   const badges = [...r.stage.types.map((t) => [t[0].toUpperCase() + t.slice(1), true]),
-    r.rarity !== 'Common' && [r.rarity], r.shiny && ['✦ Shiny']].filter(Boolean);
+  r.rarity !== 'Common' && [r.rarity], r.shiny && ['✦ Shiny']].filter(Boolean);
   let x = M;
   for (const [name, solid] of badges) {
     c.font = `800 28px ${BODY}`;
@@ -105,7 +105,7 @@ export async function journeyImage(s, { field, ink }) {
 
   const [arts] = await Promise.all([
     Promise.all(cards.map((k) => loadImage(artworkUrl(k.stage.id, k.shiny)).catch(() => null))),
-    ...[`400 72px ${DISPLAY}`, `700 28px ${BODY}`, `800 28px ${BODY}`].map((f) => document.fonts.load(f, 'Pokémon').catch(() => {})),
+    ...[`400 72px ${DISPLAY}`, `700 28px ${BODY}`, `800 28px ${BODY}`].map((f) => document.fonts.load(f, 'Pokémon').catch(() => { })),
   ]);
 
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height });

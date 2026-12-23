@@ -194,7 +194,7 @@ function render(r, data) {
   $('result').hidden = false;
   document.body.classList.add('found');
   document.querySelector('h1 a').setAttribute('href', './');
-  document.title = data.demo ? `${r.stage.name} demo · Dev Pokémon` : r.year && r.year !== thisYear ? `In ${r.year}, @${r.login} coded like ${r.stage.name} · Dev Pokémon` : `@${r.login} codes like ${r.stage.name} · Dev Pokémon`;
+  document.title = data.demo ? `${r.stage.name} demo · Whats my Pokemon` : r.year && r.year !== thisYear ? `In ${r.year}, @${r.login} coded like ${r.stage.name} · Whats my Pokemon` : `@${r.login} codes like ${r.stage.name} · Whats my Pokemon`;
   document.querySelectorAll('.mine').forEach((n) => n.classList.remove('mine'));
   $(r.family).classList.add('mine');
 
@@ -450,7 +450,7 @@ function landing() {
   document.body.classList.remove('found');
   document.querySelector('h1 a').removeAttribute('href');
   document.documentElement.removeAttribute('style');
-  document.title = 'Dev Pokémon: who are you as a Pokémon?';
+  document.title = 'Whats my Pokemon';
   document.querySelectorAll('.mine').forEach((n) => n.classList.remove('mine'));
   $('result').hidden = true;
   $('username').value = '';
