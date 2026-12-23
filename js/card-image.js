@@ -1,6 +1,7 @@
 // Draws the shareable card as a 1080 x 1350 PNG.
 import { artworkUrl } from './species.js';
 import { lead } from './lead.js';
+import { band, basisLine, heroFirst, statsCaption } from './rules.js';
 
 const W = 1080, H = 1350, M = 64;
 const DISPLAY = '"Dela Gothic One", "Arial Black", sans-serif';
@@ -32,6 +33,9 @@ export async function cardImage(r, { field, panel, ink }) {
 
   c.fillStyle = field; c.fillRect(0, 0, W, H);
   c.drawImage(art, W - 570, 150, 540, 540);
+  if (r.shiny) [[500, 330, 54], [1000, 190, 36], [530, 470, 34], [1030, 430, 56], [640, 680, 40], [960, 660, 30]].forEach(([x, y, size]) => {
+    c.save(); c.shadowColor = '#fff'; c.shadowBlur = 18; text('✦', x, y, size, { fill: '#fff', max: 80, align: 'center' }); c.restore();
+  });
 
   text(lead(r), M, 104, 38, { max: 900 });
   text(r.stage.name, M, 212, 104, { font: DISPLAY, weight: 400, max: 820 });
@@ -50,27 +54,30 @@ export async function cardImage(r, { field, panel, ink }) {
   text(r.ability, M, 682, 32, { max: 400 });
 
   box(32, 716, W - 64, H - 748, 44, panel);
-  r.receipts.forEach((line, i) => {
-    box(M, 748 + i * 72, W - 2 * M, 62, 18, '#fff');
-    text(line, M + 24, 790 + i * 72, 32, { max: W - 2 * M - 48 });
+  // the headline receipt is taller and bigger than the other two
+  heroFirst(r.receipts).forEach((line, i) => {
+    const top = i ? 826 + (i - 1) * 56 : 738;
+    box(M, top, W - 2 * M, i ? 48 : 80, 18, '#fff');
+    text(line, M + 24, top + (i ? 33 : 53), i ? 27 : 40, { weight: i ? 700 : 800, max: W - 2 * M - 48 });
   });
+  text(statsCaption(r), M, 962, 22, { max: W - 2 * M });
 
   Object.entries(r.stats).forEach(([k, v], i) => {
-    const x = i < 3 ? M : W / 2 + 16, top = 1012 + (i % 3) * 54, bar = 230;
+    const x = i < 3 ? M : W / 2 + 16, top = 1002 + (i % 3) * 54, bar = 230;
     text(k, x, top, 28, { max: 120 });
     c.save(); c.globalAlpha = 0.16; box(x + 130, top - 20, bar, 20, 10, ink); c.restore();
-    if (v > 0) box(x + 130, top - 20, Math.max(20, (bar * v) / 100), 20, 10, ink);
+    box(x + 130, top - 20, Math.max(20, (bar * v) / 100), 20, 10, { high: '#1f8a4c', mid: '#d98a00', low: '#7d7d7d' }[band(v)]);
     text(String(v), x + 436, top, 28, { weight: 800, align: 'right' });
   });
 
   const gap = 14, w = (W - 2 * M - gap * (Math.max(r.moves.length, 1) - 1)) / Math.max(r.moves.length, 1);
-  r.moves.forEach((m, i) => {
+  (r.moves.length > 1 ? r.moves : []).forEach((m, i) => {
     const x = M + i * (w + gap);
     c.save(); c.globalAlpha = 0.5; box(x, 1160, w, 88, 18, field); c.restore();
     text(m.name, x + 20, 1200, 28, { weight: 800, max: w - 40 });
     text(m.detail, x + 20, 1232, 23, { max: w - 40 });
   });
-  text(r.demo ? 'Demo card with a made-up profile. Unofficial fan project.' : 'Based on public GitHub activity only. Unofficial fan project.', M, 1292, 23, { max: 590 });
+  text(`${basisLine(r)} Unofficial fan project.`, M, 1292, 23, { max: 590 });
   text('whatsmypokemon.palak.wiki', W - M, 1292, 23, { weight: 800, align: 'right', max: 340 });
 
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('No image'))), 'image/png'));

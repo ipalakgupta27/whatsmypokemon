@@ -1,5 +1,5 @@
 import { FAMILIES, TYPE_COLOURS, artworkUrl, spriteUrl } from './species.js';
-import { assign, statMeanings } from './rules.js';
+import { assign, statMeanings, band, basisLine, heroFirst, statsCaption } from './rules.js';
 import { LookupError, compareWithLast, lookup, parseUsername, quota } from './github.js';
 import { DEMOS, demoProfile } from './demo.js';
 import { cardImage } from './card-image.js';
@@ -91,6 +91,51 @@ function badges(r) {
     r.shiny && el('li', { className: 'shiny', textContent: '✦ Shiny' }));
 }
 
+// A shiny's artwork gets a few twinkling stars around it.
+function sparkling(art) {
+  return el('span', { className: 'shine' }, art, ...Array.from({ length: 6 }, () => el('i', { ariaHidden: 'true', textContent: '✦' })));
+}
+
+// Share opens a few ways to post an image. A phone goes straight to its share sheet. Elsewhere there is one
+// row of apps. Their links can't carry a picture, so the image is put on the clipboard to paste in.
+function shareControl({ poster, posterName, words, url, status, scope, save }) {
+  const share = el('button', { className: 'solid', type: 'button', textContent: 'Share' });
+  const message = () => `${words()} ${url}`;
+  if (isMobileShare()) {
+    share.onclick = () => nativeShare({ poster, posterName, text: message(), status, scope });
+    return { share, menu: null };
+  }
+  const option = (label, className, job) => el('button', { className, type: 'button', textContent: label, onclick: job });
+  const onX = option('X', 'quiet', async () => {
+    track('share_x', { scope });
+    const copyJob = copyPng(poster); // started before window.open while the page is focused
+    window.open(xIntent(words(), url), '_blank', 'noopener'); // opened immediately so it isn't taken for a pop-up
+    status.textContent = 'Copying your share card…';
+    try {
+      await poster();
+      status.textContent = (await copyJob)
+        ? 'X is open with your caption. Share card copied to clipboard — paste it into your post.'
+        : `X is open with your caption. Use ${save} to attach the share card to your post.`;
+    } catch { status.textContent = `X is open, but the share card couldn't be made. Use ${save} to try again.`; }
+  });
+  const others = appIntents(words(), url).map(([name, href]) => option(name, 'quiet', async () => {
+    track('share_app', { scope, app: name });
+    const copyJob = copyPng(poster); // started while the page is focused, so the card can be pasted in
+    window.open(href, '_blank', 'noopener');
+    status.textContent = (await copyJob) ? `${name} is open. Share card copied to clipboard, so you can paste it in.` : `${name} is open with your link.`;
+  }));
+  // Where the browser has its own share sheet, it stays one click away for everything else.
+  const more = navigator.share ? option('More apps', 'quiet', () => nativeShare({ poster, posterName, text: message(), status, scope })) : null;
+  const menu = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Share options' }, ...[onX, ...others, more].filter(Boolean));
+  share.ariaHasPopup = 'true';
+  share.ariaExpanded = 'false';
+  share.onclick = () => {
+    menu.hidden = !menu.hidden;
+    share.setAttribute('aria-expanded', String(!menu.hidden));
+  };
+  return { share, menu };
+}
+
 function render(r, data) {
   const colours = coloursFor(r);
   for (const [k, v] of Object.entries(colours)) document.documentElement.style.setProperty(`--${k}`, v);
@@ -106,12 +151,13 @@ function render(r, data) {
       el('p', { className: 'trainer', textContent: lead(r) }),
       name,
       el('div', { className: 'reveal' }, el('p', { className: 'level', textContent: `Lv. ${r.level}` }), badges(r)),
-      el('div', { className: 'art' }, art),
-      el('p', { className: 'next reveal', textContent: r.stage.branchWhy ? `Branched from Eevee through ${r.stage.branchWhy}.` : r.next })),
+      el('div', { className: 'art' }, r.shiny ? sparkling(art) : art),
+      el('p', { className: 'next reveal', textContent: r.stage.branchWhy ? `Branched from Eevee through ${r.stage.branchWhy}.` : r.next }),
+      !data.demo && r.signals.activeDays > 0 && el('p', { className: 'trainer-line reveal', textContent: `@${r.login} · ${r.signals.activeDays.toLocaleString('en-US')} active day${r.signals.activeDays === 1 ? '' : 's'}${r.year ? ` in ${r.year}` : ''}` })),
     showBreakdown && el('div', { className: 'facts reveal' },
-      section(`Why ${r.stage.name}`, el('ul', { className: 'receipts' }, ...r.receipts.map((t) => el('li', { textContent: t })))),
-      section('Stats', el('dl', { className: 'stats' }, ...Object.entries(r.stats).map(([k, v], i) => {
-        const fill = el('i'); fill.style.width = `${v}%`;
+      section(`Why ${r.stage.name}`, el('ul', { className: 'receipts' }, ...heroFirst(r.receipts).map((t) => el('li', { textContent: t })))),
+      section('Stats', el('p', { className: 'small stats-note', textContent: statsCaption(r) }), el('dl', { className: 'stats' }, ...Object.entries(r.stats).map(([k, v], i) => {
+        const fill = el('i', { className: band(v) }); fill.style.width = `${Math.max(v, 4)}%`;
         const ask = el('button', { className: 'ask', type: 'button' }, k, el('i', { ariaHidden: 'true', textContent: '?' }));
         ask.setAttribute('aria-describedby', `stat-${i}`);
         return el('div', {}, el('dt', {}, ask, el('span', { id: `stat-${i}`, className: 'tip', role: 'tooltip', textContent: meanings[k] })), el('dd', { className: 'bar', ariaHidden: 'true' }, fill), el('dd', { textContent: v }));
@@ -119,11 +165,10 @@ function render(r, data) {
       el('div', { className: 'pair' },
         section('Nature', el('strong', { textContent: r.nature }), el('p', { textContent: `Because this trainer ${r.nature === 'Timid' ? `has ${r.natureWhy}` : r.natureWhy}.` })),
         section('Ability', el('strong', { textContent: r.ability }), el('p', { textContent: `Earned by the ${FAMILIES[r.family].label} line.` }))),
-      r.moves.length > 0 && section('Moves', el('ul', { className: 'moves' }, ...r.moves.map((m) => el('li', {}, el('b', { textContent: m.name }), m.detail)))),
-      el('p', { className: 'small', textContent: caveat(r, data) })));
+      r.moves.length > 1 && section('Moves', el('ul', { className: 'moves' }, ...r.moves.map((m) => el('li', {}, el('b', { textContent: m.name }), m.detail)))),
+      el('p', { className: 'small', textContent: basisLine(r) })));
 
   const download = el('button', { className: 'solid', type: 'button', textContent: 'Download PNG' });
-  const copy = el('button', { className: 'quiet', type: 'button', textContent: 'Copy link' });
   const status = { set textContent(msg) { toast(msg); } };
 
   download.onclick = async () => {
@@ -138,63 +183,11 @@ function render(r, data) {
     }
     download.disabled = false;
   };
-  // Share opens a few ways to post the card. X can't take an image through its post link, so the poster
-  // is saved at the same moment, ready to attach. Phones that have a share sheet also get "More apps".
-  const share = data.demo ? null : el('button', { className: 'solid', type: 'button', textContent: 'Share', ariaExpanded: 'false', ariaHasPopup: 'true' });
-  let menu = null, apps = null;
-  if (share) {
-    const posterName = `${r.login}-${r.stage.name.toLowerCase()}${r.year ? `-${r.year}` : ''}-share.png`;
-    let made = null;
-    const poster = () => (made ??= cardImage(r, colours).catch((e) => { made = null; throw e; }));
-    const words = () => caption(r, session?.cards);
-    if (isMobileShare()) {
-      share.removeAttribute('aria-expanded');
-      share.removeAttribute('aria-haspopup');
-      share.onclick = () => nativeShare({ poster, posterName, text: `${words()} ${SITE}`, status, scope: 'card' });
-    } else {
-      const option = (label, className, job) => el('button', { className, type: 'button', textContent: label, onclick: job });
-      const options = [
-        option('Post on X', 'solid', async () => {
-          track('share_x', { scope: 'card' });
-          const copyJob = copyPng(poster); // started before window.open while the page is focused
-          window.open(xIntent(words(), SITE), '_blank', 'noopener'); // opened immediately so it isn't taken for a pop-up
-          status.textContent = 'Copying your share card…';
-          try {
-            await poster();
-            status.textContent = (await copyJob)
-              ? 'X is open with your caption. Share card copied to clipboard — paste it into your post.'
-              : 'X is open with your caption. Use Download PNG to attach the share card to your post.';
-          } catch { status.textContent = "X is open, but the share card couldn't be made. Use Download PNG to try again."; }
-        }),
-      ];
-      // "Other apps" is the system share sheet. A browser without one gets a row of apps to pick from instead.
-      const other = option('Other apps', 'quiet', () => {
-        if (navigator.share) return nativeShare({ poster, posterName, text: `${words()} ${SITE}`, status, scope: 'card' });
-        apps.hidden = !apps.hidden;
-        other.setAttribute('aria-expanded', String(!apps.hidden));
-      });
-      if (!navigator.share) {
-        other.setAttribute('aria-expanded', 'false');
-        apps = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Other apps' },
-          ...appIntents(words(), SITE).map(([name, href]) => option(name, 'quiet', async () => {
-            track('share_app', { scope: 'card', app: name });
-            const copyJob = copyPng(poster); // started while the page is focused, so the card can be pasted in
-            window.open(href, '_blank', 'noopener');
-            status.textContent = (await copyJob) ? `${name} is open. Share card copied to clipboard, so you can paste it in.` : `${name} is open with your link.`;
-          })));
-      }
-      options.push(other);
-      menu = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Share options' }, ...options);
-      share.onclick = () => { menu.hidden = !menu.hidden; if (apps && menu.hidden) apps.hidden = true; share.setAttribute('aria-expanded', String(!menu.hidden)); };
-    }
-  }
-  const cardUrl = data.demo ? SITE : `${SITE}?u=${encodeURIComponent(r.login)}`;
-  copy.onclick = async () => {
-    track('copy_link', { scope: 'card' });
-    try { await navigator.clipboard.writeText(cardUrl); status.textContent = 'Link copied.'; }
-    catch { status.textContent = `Copy blocked. The link is ${cardUrl}`; }
-  };
-
+  const posterName = `${r.login}-${r.stage.name.toLowerCase()}${r.year ? `-${r.year}` : ''}-share.png`;
+  let made = null;
+  const poster = () => (made ??= cardImage(r, colours).catch((e) => { made = null; throw e; }));
+  const { share, menu } = data.demo ? { share: null, menu: null }
+    : shareControl({ poster, posterName, words: () => caption(r, session?.cards), url: SITE, status, scope: 'card', save: 'Download PNG' });
   // A copy saved on this device or shared cache costs no lookups. Refresh asks GitHub again.
   const saved = data.demo || !data.cached ? null : el('p', { className: 'saved small' },
     `Loaded from ${data.shared ? 'shared cache' : 'this device'} (saved ${since(data.at)}), so no lookups were used. `,
@@ -203,9 +196,9 @@ function render(r, data) {
   $('result').replaceChildren(
     ...(data.demo ? [demoBar(r.family)] : []),
     ...(changed ? [el('p', { className: 'change', textContent: changed })] : []),
-    card, el('div', { className: 'actions' }, ...(saved ? [saved] : []), download, share, copy),
+    card, el('div', { className: 'actions' }, ...(saved ? [saved] : []), download, share),
     ...(menu ? [menu] : []),
-    ...(apps ? [apps] : []));
+    ...(showBreakdown ? [el('p', { className: 'footnote small', textContent: caveat(r, data) })] : []));
   $('result').hidden = false;
   document.body.classList.add('found');
   document.querySelector('h1 a').setAttribute('href', './');
@@ -282,40 +275,15 @@ function showYears(s) {
   let made = null;
   const poster = () => (made ??= journeyImage(s, colours).catch((e) => { made = null; throw e; }));
   const status = { set textContent(msg) { toast(msg); } };
-  const xBtn = el('button', {
-    className: 'solid', type: 'button', textContent: 'Post on X', onclick: async () => {
-      track('share_x', { scope: 'years' });
-      const copyJob = copyPng(poster);
-      window.open(xIntent(yearCaption, yearUrl), '_blank', 'noopener');
-      status.textContent = 'Copying your year-by-year card…';
-      try {
-        await poster();
-        status.textContent = (await copyJob)
-          ? 'X is open with your caption. Share card copied to clipboard — paste it into your post.'
-          : 'X is open with your caption. Use Save image to attach the share card to your post.';
-      } catch { status.textContent = "X is open, but the share card couldn't be made. Use Save image to try again."; }
-    }
-  });
-  const moreBtn = navigator.share ? el('button', {
-    className: 'quiet', type: 'button', textContent: 'More apps...', onclick: () => nativeShare({
-      poster, posterName: `${s.login}-years.png`, text: `${yearCaption} ${yearUrl}`, status, scope: 'years',
-    })
-  }) : null;
+  const { share, menu } = shareControl({ poster, posterName: `${s.login}-years.png`, words: () => yearCaption, url: yearUrl, status, scope: 'years', save: 'Download PNG' });
   const saveBtn = el('button', {
-    className: 'quiet', type: 'button', textContent: 'Save image', onclick: async () => {
+    className: 'solid', type: 'button', textContent: 'Download PNG', onclick: async () => {
       track('save_image', { scope: 'years' });
       saveBtn.disabled = true;
       status.textContent = 'Making your year-by-year card…';
-      try { saveBlob(await poster(), `${s.login}-years.png`); status.textContent = 'Share card saved.'; }
-      catch { status.textContent = "Couldn't make the share card. Try again."; }
+      try { saveBlob(await poster(), `${s.login}-years.png`); status.textContent = 'Card downloaded.'; }
+      catch { status.textContent = "Couldn't make the card. Try again."; }
       saveBtn.disabled = false;
-    }
-  });
-  const copyBtn = el('button', {
-    className: 'quiet', type: 'button', textContent: 'Copy link', onclick: async () => {
-      track('copy_link', { scope: 'years' });
-      try { await navigator.clipboard.writeText(yearUrl); status.textContent = 'Link copied.'; }
-      catch { status.textContent = `Copy blocked. The link is ${yearUrl}`; }
     }
   });
   const tiles = el('ul', { className: 'tiles' }, ...s.cards.map((c) => yearTile(c, peakYear(s.cards))));
@@ -325,7 +293,8 @@ function showYears(s) {
   host.replaceChildren(el('div', { className: 'collection' },
     el('div', { className: 'collection-head' },
       el('h2', { textContent: 'Year by year' }),
-      el('div', { className: 'actions' }, xBtn, moreBtn, saveBtn, copyBtn)),
+      el('div', { className: 'actions' }, saveBtn, share)),
+    ...(menu ? [menu] : []),
     el('p', {
       className: 'note', textContent: n === 1
         ? `@${s.login} joined in ${first}. A new Pokémon is added each year, based only on that year.`

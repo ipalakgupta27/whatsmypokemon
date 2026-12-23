@@ -134,6 +134,12 @@ export function readSignals({ user, repos, events }, now = Date.now(), opts = {}
   const depth = maintained.length
     ? 0.45 * clamp(maintainedYears / 5) + 0.3 * clamp(1 - (ownCount - 6) / 34) + 0.25 * clamp(maintainedShare / 0.5) : 0;
 
+  // Upkeep, for the Defense stat: repos still being worked on after their first month, counting for more
+  // the longer they have lasted and fully at a year. (The family rules above keep their stricter one-year bar.)
+  const lived = own.filter((r) => !r.archived && daysAgo(r.pushed_at) <= 365).map((r) => years(r.created_at, r.pushed_at));
+  const kept = sum(lived, (y) => clamp((12 * y - 1) / 11));
+  const longestKept = kept ? Math.max(...lived) : 0;
+
   // --- community ---
   const elsewhere = (e) => e.repo?.name.split('/')[0].toLowerCase() !== login;
   // A yearly read of the current year still looks at the real last 30 days for people-work.
@@ -157,7 +163,7 @@ export function readSignals({ user, repos, events }, now = Date.now(), opts = {}
     aiStrength: Math.min(Math.max(share(aiRepos.length, own.length), share(starsOf(aiRepos), stars)), 2.5 * share(aiRepos.length, own.length)),
     homepages: matching((r) => r.homepage), described: matching((r) => r.description),
     newThisYear: matching((r) => daysAgo(r.created_at) <= 365),
-    maintained: maintained.length, maintainedYears, maintainedShare, depth,
+    maintained: maintained.length, maintainedYears, maintainedShare, depth, kept, longestKept,
     externalPRs, help, releases, explores,
   };
 }
@@ -305,7 +311,7 @@ function receiptsFor(family, s) {
     pushes: s.pushes && (s.label ? `${plural(s.total ?? s.pushes, 'public contribution')} in ${s.label}` : `${plural(s.pushes, 'public push', 'public pushes')} in the last ${plural(s.covered, 'day')}`),
     repos: s.label && s.yearOnly ? `${plural(s.publicRepos, 'repo')} worked on in ${s.label}` : `${plural(s.publicRepos, 'public repo')}`,
     langs: s.topLangs.length && `${plural(s.topLangs.length, 'language')} across original repos`,
-    topLang: s.topLangs.length && `${Math.round(100 * share(s.topLangs[0][1], s.langRepos))}% of repos are mainly ${s.topLangs[0][0]}`,
+    topLang: s.topLangs.length && (s.topLangs[0][1] >= s.langRepos ? `${s.topLangs[0][0]} specialist energy` : `${Math.round(100 * share(s.topLangs[0][1], s.langRepos))}% of repos are mainly ${s.topLangs[0][0]}`),
     fresh: s.newThisYear && `${plural(s.newThisYear, 'new repo')} ${s.label ? `in ${s.label}` : 'in the last year'}`,
     stars: s.starCount && `${plural(s.starCount, 'star')} on original repos`,
     forked: s.forkCount && `Original repos forked ${plural(s.forkCount, 'time')}`,
@@ -350,11 +356,24 @@ function movesFor(s) {
 export const statMeanings = (yearOnly) => ({
   HP: yearOnly ? 'Staying power: how many days you were active this year.' : 'Staying power: how old your account is, and how often you\'re active.',
   Attack: `Output: how many repos you ${yearOnly ? 'worked on this year' : 'have'}, and how much you push.`,
-  Defense: 'Upkeep: repos you\'ve kept going for over a year, plus recent releases.',
+  Defense: 'Upkeep: repos you\'re still working on more than a month after starting them, how long they\'ve lasted, and recent releases.',
   'Sp. Atk': yearOnly ? 'Reach: stars and forks on repos you made this year.' : 'Reach: stars and forks on your repos, plus your followers.',
   'Sp. Def': 'Teamwork: reviews, comments and pull requests to other people\'s repos in the last 30 days.',
   Speed: 'Momentum: how recently you were active, and on how many days.',
 });
+
+export const band = (v) => (v >= 67 ? 'high' : v >= 34 ? 'mid' : 'low');
+
+export const statsCaption = (r) => `Stats out of 100, from ${r.year && r.year !== new Date().getFullYear() ? `${r.year}'s` : r.year ? "this year's" : 'your'} public GitHub.`;
+
+export const basisLine = (r) => (r.demo ? 'Demo card with a made-up profile.' : `Based on ${r.year ? `${r.year} ` : ''}public GitHub activity.`);
+
+// The receipt with the biggest count goes first, as the headline. Years and percentages aren't counts.
+export function heroFirst(receipts) {
+  const size = (line) => Math.max(0, ...(line.replace(/\b(19|20)\d\d\b(?! (public|repos?|stars?|pushes))|\d+%/g, '').match(/\d[\d,]*/g) ?? []).map((n) => Number(n.replaceAll(',', ''))));
+  const best = receipts.reduce((a, b) => (size(b) > size(a) ? b : a), receipts[0]);
+  return best && size(best) > 0 ? [best, ...receipts.filter((x) => x !== best)] : receipts;
+}
 
 // `opts.minLevel` keeps a yearly card from ever dropping below the year before.
 export function assign(data, now = Date.now(), opts = {}) {
@@ -372,7 +391,7 @@ export function assign(data, now = Date.now(), opts = {}) {
     stats: {
       HP: pct(s.yearOnly ? s.consistency : 0.5 * parts.longevity + 0.5 * s.consistency),
       Attack: pct(parts.shipping),
-      Defense: pct(0.75 * (s.maintained ? 0.5 * clamp(s.maintained / 8) + 0.5 * clamp(s.maintainedYears / 5) : 0) + 0.25 * clamp(s.releases / 4)),
+      Defense: pct(0.6 * clamp(s.kept / 6) + 0.25 * clamp(s.longestKept / 4) + 0.15 * clamp(s.releases / 4)),
       'Sp. Atk': pct(0.75 * parts.impact + 0.25 * logN(s.followers, 10000)),
       'Sp. Def': pct(parts.community),
       Speed: pct(0.5 * s.recency + 0.5 * clamp(s.rate / s.rateFull)),

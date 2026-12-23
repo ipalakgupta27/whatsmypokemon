@@ -144,3 +144,18 @@ test('every stat has an explanation', () => {
   const r = run({}, [repo()], [push(1)]);
   for (const yearOnly of [true, false]) assert.deepEqual(Object.keys(statMeanings(yearOnly)), Object.keys(r.stats));
 });
+
+test('Defense builds up as repos are kept going, not only after a full year', () => {
+  const at = Date.parse('2026-12-23T00:00:00Z');
+  const repo = (created, pushed, o = {}) => ({ name: 'r', fork: false, size: 5, archived: false, stargazers_count: 0, forks_count: 0, language: 'Go', topics: [], created_at: created, pushed_at: pushed, ...o });
+  const defense = (repos) => assign({ user: { login: 'someone', followers: 0, following: 0, public_repos: repos.length, created_at: '2015-01-01T00:00:00Z' }, repos, events: [] }, at).stats.Defense;
+  const weekend = repo('2026-12-01T00:00:00Z', '2026-12-03T00:00:00Z');
+  const months = repo('2026-06-01T00:00:00Z', '2026-12-20T00:00:00Z');
+  const years = repo('2021-01-01T00:00:00Z', '2026-12-20T00:00:00Z');
+  assert.equal(defense([weekend]), 0);
+  assert.ok(defense([months]) > 0);
+  assert.ok(defense([years]) > defense([months]));
+  assert.ok(defense([months, months, months]) > defense([months]));
+  assert.equal(defense([repo('2021-01-01T00:00:00Z', '2026-12-20T00:00:00Z', { archived: true })]), 0);
+  assert.equal(defense(Array(20).fill(years)), 85); // the last 15 points are for recent releases
+});

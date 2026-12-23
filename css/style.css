@@ -372,6 +372,10 @@ body.found #quota {
   padding: 1rem 0;
 }
 
+.who .art {
+  place-items: center;
+}
+
 .art img {
   width: min(100%, 27rem);
   aspect-ratio: 1;
@@ -448,6 +452,72 @@ body.found #quota {
   font-weight: 700;
 }
 
+.trainer-line {
+  margin-top: .75rem;
+  padding-top: .7rem;
+  border-top: 2px solid var(--track);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.footnote {
+  max-width: 76rem;
+  margin: 1.5rem auto 0;
+  color: var(--soft);
+}
+
+.art .shine {
+  position: relative;
+  display: block;
+  width: min(100%, 27rem);
+}
+
+.art .shine img {
+  width: 100%;
+}
+
+.shine i {
+  position: absolute;
+  font-style: normal;
+  font-size: 2rem;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 10px #fff, 0 0 18px #ffd84d;
+  pointer-events: none;
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+
+.shine i:nth-of-type(1) { top: 8%; left: 8%; }
+.shine i:nth-of-type(2) { top: 2%; right: 18%; font-size: 1.3rem; animation-delay: .3s; }
+.shine i:nth-of-type(3) { top: 45%; left: 1%; font-size: 1.2rem; animation-delay: .9s; }
+.shine i:nth-of-type(4) { top: 36%; right: 3%; font-size: 2.4rem; animation-delay: .6s; }
+.shine i:nth-of-type(5) { bottom: 8%; left: 20%; font-size: 1.6rem; animation-delay: 1.2s; }
+.shine i:nth-of-type(6) { bottom: 12%; right: 12%; font-size: 1.2rem; animation-delay: 1.5s; }
+
+.hiding .shine i {
+  visibility: hidden;
+}
+
+@keyframes twinkle {
+
+  0%,
+  100% {
+    opacity: .15;
+    transform: scale(.6) rotate(0deg);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(20deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shine i {
+    animation: none;
+  }
+}
+
 .facts {
   padding: clamp(1.5rem, 3vw, 2.75rem);
   display: grid;
@@ -473,6 +543,13 @@ h3 {
   padding: .55rem .9rem;
   background: #fff;
   border-radius: .8rem;
+  font-size: 1.05rem;
+}
+
+.receipts li:first-child {
+  padding: .8rem 1rem;
+  font-size: 1.6rem;
+  font-weight: 800;
 }
 
 .stats {
@@ -553,6 +630,11 @@ h3 {
   visibility: hidden;
 }
 
+.stats-note {
+  margin-bottom: .6rem;
+  color: var(--soft);
+}
+
 .stats dd:last-child {
   text-align: right;
   font-weight: 800;
@@ -571,6 +653,18 @@ h3 {
   height: 100%;
   border-radius: inherit;
   background: var(--ink);
+}
+
+.bar i.high {
+  background: #1f8a4c;
+}
+
+.bar i.mid {
+  background: #d98a00;
+}
+
+.bar i.low {
+  background: #7d7d7d;
 }
 
 .pair {
@@ -682,6 +776,29 @@ h3 {
 .collection h2 {
   font-size: clamp(1.9rem, 4vw, 3.2rem);
   margin-bottom: .5rem;
+}
+
+.collection .share-menu:not([hidden]) {
+  margin: 0 0 1rem;
+}
+
+/* title on the left, its buttons level with it; on a narrow screen they drop underneath */
+.collection-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .9rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.collection-head h2 {
+  margin: 0;
+}
+
+.collection-head .actions {
+  margin: 0;
+  justify-content: flex-start;
 }
 
 .slots {
@@ -1037,6 +1154,25 @@ footer p {
     gap: 1rem;
   }
 
+
+  /* Download, Share and Copy link stay on one row */
+  .actions {
+    gap: .5rem;
+  }
+
+  .actions>button {
+    flex: 1 1 auto;
+    padding-inline: .6rem;
+    white-space: nowrap;
+  }
+
+  .actions>.saved {
+    flex: 1 0 100%;
+  }
+
+  .collection-head .actions {
+    width: 100%;
+  }
 
   .tile b {
     font-size: 1.1rem;
