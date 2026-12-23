@@ -40,10 +40,25 @@ export async function quota() {
 
 const readCache = (login) => read(key(login));
 
-// `force` skips the saved copy (the Refresh button). `cached` on the result says it came from this device.
+// `force` skips the saved copy (the Refresh button). `cached` on the result says it came from this device or shared Upstash cache.
 export async function lookup(login, { force = false } = {}) {
   const cached = readCache(login);
   if (cached && !force && Date.now() - cached.at < TTL) return { ...cached, cached: true };
+  try {
+    const apiRes = await fetch(`/api/lookup?u=${encodeURIComponent(login)}${force ? '&force=1' : ''}`);
+    if (apiRes.ok) {
+      const data = await apiRes.json();
+      write(key(login), { at: data.at, user: data.user, repos: data.repos, events: data.events });
+      return data;
+    }
+    if (apiRes.status !== 404 && apiRes.status !== 405 && apiRes.status !== 501) {
+      const err = await apiRes.json().catch(() => null);
+      if (err?.kind && err?.message) throw new LookupError(err.kind, err.message);
+    }
+  } catch (e) {
+    if (e instanceof LookupError) throw e;
+    // Static hosting without /api/lookup falls through to direct GitHub calls.
+  }
   try {
     // Check the account first, so a typo costs one call instead of three.
     const user = await get(login);

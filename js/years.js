@@ -16,6 +16,16 @@ export async function calendar(login, { force = false } = {}) {
   const hit = read(calKey(login));
   if (hit && !force && Date.now() - hit.at < TTL) return hit.years;
   try {
+    const apiRes = await fetch(`/api/calendar?u=${encodeURIComponent(login)}${force ? '&force=1' : ''}`);
+    if (apiRes.ok) {
+      const { years } = await apiRes.json();
+      if (years) {
+        write(calKey(login), { at: Date.now(), years });
+        return years;
+      }
+    }
+  } catch { /* Static hosting without /api/calendar falls through. */ }
+  try {
     let res;
     try { res = await fetch(`${API}${encodeURIComponent(login)}?y=all`, { signal: AbortSignal.timeout(8000) }); } catch { throw new CalendarError('offline'); }
     if (!res.ok) throw new CalendarError(`status ${res.status}`);

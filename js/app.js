@@ -160,9 +160,9 @@ function render(r, data) {
     catch { status.textContent = `Copy blocked. The link is ${cardUrl}`; }
   };
 
-  // A copy saved on this device costs no lookups. Refresh asks GitHub again.
+  // A copy saved on this device or shared cache costs no lookups. Refresh asks GitHub again.
   const saved = data.demo || !data.cached ? null : el('p', { className: 'saved small' },
-    `Loaded from this device (saved ${since(data.at)}), so no lookups were used. `,
+    `Loaded from ${data.shared ? 'shared cache' : 'this device'} (saved ${since(data.at)}), so no lookups were used. `,
     el('button', { className: 'link', type: 'button', textContent: 'Refresh', onclick: () => { wantYear = r.year && r.year !== thisYear ? r.year : null; find(r.login, { push: false, force: true }); } }));
   const changed = data.demo || r.year ? null : compareWithLast(r);
   $('result').replaceChildren(
