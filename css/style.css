@@ -733,13 +733,44 @@ h3 {
   background: color-mix(in srgb, #fff 65%, var(--field));
 }
 
+.share {
+  position: relative;
+  display: inline-flex;
+}
+
+.share>button {
+  flex: 1;
+}
+
+/* the dropdown hangs from the right edge of the Share button */
 .share-menu:not([hidden]) {
-  max-width: 76rem;
-  margin: .75rem auto 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: .75rem;
+  position: absolute;
+  top: calc(100% + .4rem);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 12rem;
+  padding: .35rem;
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / .18);
+}
+
+.share-menu button {
+  padding: .6rem .9rem;
+  border: 0;
+  border-radius: .7rem;
+  background: none;
+  color: inherit;
+  font-weight: 800;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.share-menu button:hover,
+.share-menu button:focus-visible {
+  background: var(--panel);
 }
 
 .saved {
@@ -776,10 +807,6 @@ h3 {
 .collection h2 {
   font-size: clamp(1.9rem, 4vw, 3.2rem);
   margin-bottom: .5rem;
-}
-
-.collection .share-menu:not([hidden]) {
-  margin: 0 0 1rem;
 }
 
 /* title on the left, its buttons level with it; on a narrow screen they drop underneath */
@@ -1160,7 +1187,8 @@ footer p {
     gap: .5rem;
   }
 
-  .actions>button {
+  .actions>button,
+  .actions>.share {
     flex: 1 1 auto;
     padding-inline: .6rem;
     white-space: nowrap;

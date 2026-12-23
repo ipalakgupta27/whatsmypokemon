@@ -97,16 +97,16 @@ function sparkling(art) {
 }
 
 // Share opens a few ways to post an image. A phone goes straight to its share sheet. Elsewhere there is one
-// row of apps. Their links can't carry a picture, so the image is put on the clipboard to paste in.
+// dropdown of apps. Their links can't carry a picture, so the image is put on the clipboard to paste in.
 function shareControl({ poster, posterName, words, url, status, scope, save }) {
   const share = el('button', { className: 'solid', type: 'button', textContent: 'Share' });
   const message = () => `${words()} ${url}`;
   if (isMobileShare()) {
     share.onclick = () => nativeShare({ poster, posterName, text: message(), status, scope });
-    return { share, menu: null };
+    return share;
   }
   const option = (label, className, job) => el('button', { className, type: 'button', textContent: label, onclick: job });
-  const onX = option('X', 'quiet', async () => {
+  const onX = option('X', '', async () => {
     track('share_x', { scope });
     const copyJob = copyPng(poster); // started before window.open while the page is focused
     window.open(xIntent(words(), url), '_blank', 'noopener'); // opened immediately so it isn't taken for a pop-up
@@ -118,14 +118,14 @@ function shareControl({ poster, posterName, words, url, status, scope, save }) {
         : `X is open with your caption. Use ${save} to attach the share card to your post.`;
     } catch { status.textContent = `X is open, but the share card couldn't be made. Use ${save} to try again.`; }
   });
-  const others = appIntents(words(), url).map(([name, href]) => option(name, 'quiet', async () => {
+  const others = appIntents(words(), url).map(([name, href]) => option(name, '', async () => {
     track('share_app', { scope, app: name });
     const copyJob = copyPng(poster); // started while the page is focused, so the card can be pasted in
     window.open(href, '_blank', 'noopener');
     status.textContent = (await copyJob) ? `${name} is open. Share card copied to clipboard, so you can paste it in.` : `${name} is open with your link.`;
   }));
   // Where the browser has its own share sheet, it stays one click away for everything else.
-  const more = navigator.share ? option('More apps', 'quiet', () => nativeShare({ poster, posterName, text: message(), status, scope })) : null;
+  const more = navigator.share ? option('More apps', '', () => nativeShare({ poster, posterName, text: message(), status, scope })) : null;
   const menu = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Share options' }, ...[onX, ...others, more].filter(Boolean));
   share.ariaHasPopup = 'true';
   share.ariaExpanded = 'false';
@@ -133,8 +133,25 @@ function shareControl({ poster, posterName, words, url, status, scope, save }) {
     menu.hidden = !menu.hidden;
     share.setAttribute('aria-expanded', String(!menu.hidden));
   };
-  return { share, menu };
+  menu.addEventListener('click', () => closeShareMenus());
+  return el('span', { className: 'share' }, share, menu);
 }
+
+// A dropdown closes when an app is picked, on a click anywhere else, or with Escape.
+function closeShareMenus(except) {
+  for (const wrap of document.querySelectorAll('.share')) {
+    if (wrap === except || wrap.lastChild.hidden) continue;
+    wrap.lastChild.hidden = true;
+    wrap.firstChild.setAttribute('aria-expanded', 'false');
+  }
+}
+addEventListener('click', (e) => closeShareMenus(e.target.closest?.('.share')));
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = document.querySelector('.share-menu:not([hidden])');
+  closeShareMenus();
+  open?.parentNode.firstChild.focus();
+});
 
 function render(r, data) {
   const colours = coloursFor(r);
@@ -186,7 +203,7 @@ function render(r, data) {
   const posterName = `${r.login}-${r.stage.name.toLowerCase()}${r.year ? `-${r.year}` : ''}-share.png`;
   let made = null;
   const poster = () => (made ??= cardImage(r, colours).catch((e) => { made = null; throw e; }));
-  const { share, menu } = data.demo ? { share: null, menu: null }
+  const share = data.demo ? null
     : shareControl({ poster, posterName, words: () => caption(r, session?.cards), url: SITE, status, scope: 'card', save: 'Download PNG' });
   // A copy saved on this device or shared cache costs no lookups. Refresh asks GitHub again.
   const saved = data.demo || !data.cached ? null : el('p', { className: 'saved small' },
@@ -197,7 +214,6 @@ function render(r, data) {
     ...(data.demo ? [demoBar(r.family)] : []),
     ...(changed ? [el('p', { className: 'change', textContent: changed })] : []),
     card, el('div', { className: 'actions' }, ...(saved ? [saved] : []), download, share),
-    ...(menu ? [menu] : []),
     ...(showBreakdown ? [el('p', { className: 'footnote small', textContent: caveat(r, data) })] : []));
   $('result').hidden = false;
   document.body.classList.add('found');
@@ -275,7 +291,7 @@ function showYears(s) {
   let made = null;
   const poster = () => (made ??= journeyImage(s, colours).catch((e) => { made = null; throw e; }));
   const status = { set textContent(msg) { toast(msg); } };
-  const { share, menu } = shareControl({ poster, posterName: `${s.login}-years.png`, words: () => yearCaption, url: yearUrl, status, scope: 'years', save: 'Download PNG' });
+  const share = shareControl({ poster, posterName: `${s.login}-years.png`, words: () => yearCaption, url: yearUrl, status, scope: 'years', save: 'Download PNG' });
   const saveBtn = el('button', {
     className: 'solid', type: 'button', textContent: 'Download PNG', onclick: async () => {
       track('save_image', { scope: 'years' });
@@ -294,7 +310,6 @@ function showYears(s) {
     el('div', { className: 'collection-head' },
       el('h2', { textContent: 'Year by year' }),
       el('div', { className: 'actions' }, saveBtn, share)),
-    ...(menu ? [menu] : []),
     el('p', {
       className: 'note', textContent: n === 1
         ? `@${s.login} joined in ${first}. A new Pokémon is added each year, based only on that year.`
