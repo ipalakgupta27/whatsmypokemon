@@ -50,9 +50,15 @@ async function nativeShare({ poster, posterName, text, status, scope }) {
   status.textContent = 'Making your share card…';
   try {
     const file = new File([await poster()], posterName, { type: 'image/png' });
-    await navigator.share(navigator.canShare?.({ files: [file] }) ? { files: [file], text } : { text });
+    const payload = navigator.canShare?.({ files: [file] }) ? { files: [file], text } : { text };
+    try {
+      await navigator.share(payload);
+    } catch (e) {
+      if (e?.name === 'AbortError' || !payload.files) throw e;
+      await navigator.share({ text });
+    }
     status.textContent = 'Shared.';
-  } catch (e) { status.textContent = e?.name === 'AbortError' ? '' : "Couldn't make the share card. Try again."; }
+} catch (e) { status.textContent = e?.name === 'AbortError' ? '' : "Couldn't open share sheet. Try again."; }
 }
 
 let toastEl = null;
@@ -156,8 +162,15 @@ function shareControl({ poster, posterName, words, url, status, scope, save }) {
   share.ariaHasPopup = 'true';
   share.ariaExpanded = 'false';
   share.onclick = () => {
-    menu.hidden = !menu.hidden;
-    share.setAttribute('aria-expanded', String(!menu.hidden));
+    const opening = menu.hidden;
+    menu.hidden = !opening;
+    share.setAttribute('aria-expanded', String(opening));
+    if (opening) {
+      menu.classList.remove('up');
+      const rect = share.getBoundingClientRect();
+      const need = menu.offsetHeight + 16;
+      if (innerHeight - rect.bottom < need && rect.top > need) menu.classList.add('up');
+    }
   };
   menu.addEventListener('click', () => closeShareMenus());
   return el('span', { className: 'share' }, share, menu);

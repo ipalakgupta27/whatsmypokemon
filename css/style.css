@@ -794,11 +794,18 @@ h3 {
   z-index: 20;
   display: grid;
   min-width: 12rem;
+  max-height: calc(100svh - 2rem);
+  overflow-y: auto;
   padding: .35rem;
   border-radius: 1rem;
   background: #fff;
   color: var(--ink);
   box-shadow: 0 12px 32px rgb(0 0 0 / .18);
+}
+
+.share-menu.up:not([hidden]) {
+  top: auto;
+  bottom: calc(100% + .4rem);
 }
 
 .share-menu button {
