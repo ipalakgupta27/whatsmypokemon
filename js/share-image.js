@@ -124,6 +124,7 @@ export async function journeyImage(s, { field, ink }) {
   const badge = 'YEAR BY YEAR';
   box(M, 48, c.measureText(badge).width + 40, 44, 22, ink);
   text(badge, M + 20, 77, 22, { weight: 800, fill: '#fff' });
+  text('whatsmypokemon.palak.wiki', W - M, 77, 22, { weight: 800, align: 'right', max: 360 });
 
   const families = new Set(cards.map((k) => k.family));
   text(`@${s.login}’s journey`, M, 146, 54, { font: DISPLAY, weight: 400, max: W - 2 * M });
@@ -171,8 +172,7 @@ export async function journeyImage(s, { field, ink }) {
   });
 
   const footY = height - 30;
-  text('Unofficial fan project. Based on public GitHub activity.', M, footY, 20, { max: 580 });
-  text('whatsmypokemon.palak.wiki', W - M, footY, 20, { weight: 800, align: 'right', max: 340 });
+  text('Unofficial fan project. Based on public GitHub activity.', M, footY, 20, { max: W - 2 * M });
 
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('No image'))), 'image/png'));
 }

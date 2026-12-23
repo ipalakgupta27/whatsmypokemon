@@ -57,10 +57,10 @@ test('the current year is read up to today and keeps recent events for people-wo
   assert.equal(y.opts.real.length, 1);
 });
 
-test('each card says what changed since the year before', () => {
+test('each card says what happened that year', () => {
   const cards = timeline(data(), { 2023: days(2023, 150), 2024: days(2024, 150), 2025: [], 2026: days(2026, 150) }, NOW);
   assert.match(cards[0].next, /first year/i);
-  assert.equal(change(null, cards[0]), 'First year');
-  assert.match(change(cards[0], { ...cards[0] }), /^Still /);
-  assert.match(change(cards[1], cards[2]), /^Was /);
+  assert.match(change(null, cards[0]), /^First year/);
+  assert.match(change(cards[0], { ...cards[0], topLanguage: null }), /^Still /);
+  assert.match(change(cards[1], cards[2]), /^Quiet year/);
 });

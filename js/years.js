@@ -83,12 +83,22 @@ export function timeline(data, years, now = Date.now()) {
   return out;
 }
 
-// What changed since the year before, in a few words.
+// What stood out in that year, in a few words.
 export function change(before, after) {
-  if (!before) return 'First year';
-  if (after.stage.id === before.stage.id) return `Still ${after.stage.name}`;
-  if (after.family === before.family) return `${before.stage.name} to ${after.stage.name}`;
-  return `Was ${before.stage.name}`;
+  const s = after.signals;
+  const days = s?.activeDays ?? 0;
+  const total = s?.total ?? 0;
+  const commits = total ? `${total.toLocaleString()} commit${total === 1 ? '' : 's'}` : `${days} active day${days === 1 ? '' : 's'}`;
+  if (!before) return total ? `First year · ${commits}` : 'First year';
+  if (after.gate === 'dormant') return days ? `Quiet year · ${days} active day${days === 1 ? '' : 's'}` : 'Quiet year';
+  if (after.gate === 'sporadic') return `Light year · ${commits}`;
+  if (after.family === before.family && after.stage.id !== before.stage.id) {
+    return `${before.stage.name} → ${after.stage.name}`;
+  }
+  if (after.family === 'ditto') return `Mostly forks · ${commits}`;
+  if (after.topLanguage && days) return `${after.topLanguage} · ${days} active day${days === 1 ? '' : 's'}`;
+  if (after.stage.id === before.stage.id) return `Still ${after.stage.name} · ${commits}`;
+  return days ? `${days} active day${days === 1 ? '' : 's'} · ${commits}` : after.ability;
 }
 
 // The line under a year's card, in place of the live card's 30-day hint.
