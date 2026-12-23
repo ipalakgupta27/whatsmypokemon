@@ -149,314 +149,314 @@ function render(r, data) {
       }),
     ];
     if (navigator.share) {
-      options.push(option('More apps…', 'quiet', async () => {
-        status.textContent = 'Making your share card…';
-        try {
-          const file = new File([await poster()], posterName, { type: 'image/png' });
-          const text = `${words()} ${SITE}`;
-          await navigator.share(navigator.canShare?.({ files: [file] }) ? { files: [file], text } : { text });
-          status.textContent = 'Shared.';
-        } catch (e) { status.textContent = e?.name === 'AbortError' ? '' : "Couldn't make the share card. Try again."; }
-      }));
-    }
+        options.push(option('More apps...', 'quiet', async () => {
+          status.textContent = 'Making your share card…';
+          try {
+            const file = new File([await poster()], posterName, { type: 'image/png' });
+            const text = `${words()} ${SITE}`;
+            await navigator.share(navigator.canShare?.({ files: [file] }) ? { files: [file], text } : { text });
+            status.textContent = 'Shared.';
+          } catch (e) { status.textContent = e?.name === 'AbortError' ? '' : "Couldn't make the share card. Try again."; }
+        }));
+      }
     options.push(
-      option('Save image', 'quiet', async () => {
-        track('save_image', { scope: 'card' });
-        status.textContent = 'Making your share card…';
-        try { saveBlob(await poster(), posterName); status.textContent = 'Share card saved.'; }
+        option('Save image', 'quiet', async () => {
+          track('save_image', { scope: 'card' });
+          status.textContent = 'Making your share card…';
+          try { saveBlob(await poster(), posterName); status.textContent = 'Share card saved.'; }
+          catch { status.textContent = "Couldn't make the share card. Try again."; }
+        }),
+        option('Copy caption and link', 'quiet', async () => {
+          try { await navigator.clipboard.writeText(`${words()} ${SITE}`); status.textContent = 'Caption and link copied.'; }
+          catch { status.textContent = `Copy blocked. The link is ${SITE}`; }
+        }));
+      menu = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Share options' }, ...options);
+      share.onclick = () => { menu.hidden = !menu.hidden; share.setAttribute('aria-expanded', String(!menu.hidden)); };
+    }
+    const cardUrl = data.demo ? SITE : `${SITE}?u=${encodeURIComponent(r.login)}`;
+    copy.onclick = async () => {
+      track('copy_link', { scope: 'card' });
+      try { await navigator.clipboard.writeText(cardUrl); status.textContent = 'Link copied.'; }
+      catch { status.textContent = `Copy blocked. The link is ${cardUrl}`; }
+    };
+
+    // A copy saved on this device or shared cache costs no lookups. Refresh asks GitHub again.
+    const saved = data.demo || !data.cached ? null : el('p', { className: 'saved small' },
+      `Loaded from ${data.shared ? 'shared cache' : 'this device'} (saved ${since(data.at)}), so no lookups were used. `,
+      el('button', { className: 'link', type: 'button', textContent: 'Refresh', onclick: () => { wantYear = r.year && r.year !== thisYear ? r.year : null; find(r.login, { push: false, force: true }); } }));
+    const changed = data.demo || r.year ? null : compareWithLast(r);
+    $('result').replaceChildren(
+      ...(data.demo ? [demoBar(r.family)] : []),
+      ...(changed ? [el('p', { className: 'change', textContent: changed })] : []),
+      card, el('div', { className: 'actions' }, download, share, copy),
+      ...(menu ? [menu] : []),
+      ...(saved ? [saved] : []));
+    $('result').hidden = false;
+    document.body.classList.add('found');
+    document.querySelector('h1 a').setAttribute('href', './');
+    document.title = data.demo ? `${r.stage.name} demo · Whats my Pokemon` : r.year && r.year !== thisYear ? `In ${r.year}, @${r.login} coded like ${r.stage.name} · Whats my Pokemon` : `@${r.login} codes like ${r.stage.name} · Whats my Pokemon`;
+    document.querySelectorAll('.mine').forEach((n) => n.classList.remove('mine'));
+    $(r.family).classList.add('mine');
+
+    // Who's that Pokémon? Silhouette first, then the reveal.
+    const reveal = () => { card.classList.remove('hiding'); name.textContent = r.stage.name; };
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      card.classList.add('hiding');
+      name.textContent = "Who's that?";
+      const loaded = art.decode().catch(() => { });
+      Promise.race([loaded, new Promise((ok) => setTimeout(ok, 4000))]).then(() => setTimeout(reveal, 900));
+    }
+    name.focus({ preventScroll: true });
+    scrollTo({ top: 0 });
+    showYears(data.demo ? null : session);
+  }
+
+  // --- one Pokémon per year ---
+  // What the page is showing: the lookup, and a card for every year if the calendar could be read.
+  let session = null;
+
+  function yearTile(card, prev) {
+    const c = TYPE_COLOURS[card.stage.types[0]];
+    const art = el('img', { alt: '', src: artworkUrl(card.stage.id, card.shiny), loading: 'lazy' });
+    art.addEventListener('error', () => { art.className = 'pixel'; art.src = spriteUrl(card.stage.id); }, { once: true });
+    const extra = [card.shiny && '✦ Shiny', card.rarity !== 'Common' && card.rarity].filter(Boolean).join(' · ');
+    const latest = card.year === thisYear;
+    const li = el('li', { className: 'tile' },
+      el('div', { className: 'tile-body' },
+        el('span', { className: 'tile-art' }, art),
+        el('span', { className: 'when', textContent: latest ? `${card.year} so far` : String(card.year) }),
+        el('b', { textContent: card.stage.name }),
+        el('span', { textContent: `Lv. ${card.level}` }),
+        extra && el('span', { textContent: extra }),
+        el('span', { className: 'was', textContent: change(prev, card) })));
+    li.style.setProperty('--f', c.field); li.style.setProperty('--p', c.panel); li.style.setProperty('--i', c.ink);
+    return li;
+  }
+
+  function showYears(s) {
+    const host = $('years');
+    if (!s) { host.hidden = true; host.replaceChildren(); return; }
+    if (!s.cards) {
+      host.hidden = false;
+      host.replaceChildren(el('div', { className: 'collection' },
+        el('h2', { textContent: 'Year by year' }),
+        el('p', { className: 'note', textContent: "The yearly calendar couldn't be loaded right now, so only today's card is shown. Look this username up again in a bit to see every year." })));
+      return;
+    }
+    const families = new Set(s.cards.map((c) => c.family));
+    const slots = el('ul', { className: 'slots', ariaLabel: `${families.size} of ${Object.keys(FAMILIES).length} families` },
+      ...Object.entries(FAMILIES).map(([key, f]) => el('li', { className: families.has(key) ? 'got' : '', ariaHidden: 'true', title: families.has(key) ? f.label : '' },
+        el('img', { src: spriteUrl(f.stages[0][1]), alt: '', loading: 'lazy' }))));
+    const first = s.cards[0].year;
+    const n = s.cards.length;
+    const colours = coloursFor(s.shown);
+    const yearUrl = `${SITE}?u=${encodeURIComponent(s.login)}`;
+    const yearCaption = `My ${n}-year coding evolution (${first}–${s.cards.at(-1).year}) — ${families.size} of ${Object.keys(FAMILIES).length} Pokémon unlocked.\n\nSee yours:`;
+    let made = null;
+    const poster = () => (made ??= journeyImage(s, colours).catch((e) => { made = null; throw e; }));
+    const status = { set textContent(msg) { toast(msg); } };
+    const xBtn = el('button', {
+      className: 'solid', type: 'button', textContent: 'Post on X', onclick: async () => {
+        track('share_x', { scope: 'years' });
+        const copyJob = copyPng(poster);
+        window.open(xIntent(yearCaption, yearUrl), '_blank', 'noopener');
+        status.textContent = 'Copying your year-by-year card…';
+        try {
+          await poster();
+          status.textContent = (await copyJob)
+            ? 'X is open with your caption. Share card copied to clipboard — paste it into your post.'
+            : 'X is open with your caption. Use Save image to attach the share card to your post.';
+        } catch { status.textContent = "X is open, but the share card couldn't be made. Use Save image to try again."; }
+      }
+    });
+    const saveBtn = el('button', {
+      className: 'quiet', type: 'button', textContent: 'Save image', onclick: async () => {
+        track('save_image', { scope: 'years' });
+        saveBtn.disabled = true;
+        status.textContent = 'Making your year-by-year card…';
+        try { saveBlob(await poster(), `${s.login}-years.png`); status.textContent = 'Share card saved.'; }
         catch { status.textContent = "Couldn't make the share card. Try again."; }
-      }),
-      option('Copy caption and link', 'quiet', async () => {
-        try { await navigator.clipboard.writeText(`${words()} ${SITE}`); status.textContent = 'Caption and link copied.'; }
-        catch { status.textContent = `Copy blocked. The link is ${SITE}`; }
-      }));
-    menu = el('div', { className: 'share-menu', hidden: true, role: 'group', ariaLabel: 'Share options' }, ...options);
-    share.onclick = () => { menu.hidden = !menu.hidden; share.setAttribute('aria-expanded', String(!menu.hidden)); };
-  }
-  const cardUrl = data.demo ? SITE : `${SITE}?u=${encodeURIComponent(r.login)}`;
-  copy.onclick = async () => {
-    track('copy_link', { scope: 'card' });
-    try { await navigator.clipboard.writeText(cardUrl); status.textContent = 'Link copied.'; }
-    catch { status.textContent = `Copy blocked. The link is ${cardUrl}`; }
-  };
-
-  // A copy saved on this device or shared cache costs no lookups. Refresh asks GitHub again.
-  const saved = data.demo || !data.cached ? null : el('p', { className: 'saved small' },
-    `Loaded from ${data.shared ? 'shared cache' : 'this device'} (saved ${since(data.at)}), so no lookups were used. `,
-    el('button', { className: 'link', type: 'button', textContent: 'Refresh', onclick: () => { wantYear = r.year && r.year !== thisYear ? r.year : null; find(r.login, { push: false, force: true }); } }));
-  const changed = data.demo || r.year ? null : compareWithLast(r);
-  $('result').replaceChildren(
-    ...(data.demo ? [demoBar(r.family)] : []),
-    ...(changed ? [el('p', { className: 'change', textContent: changed })] : []),
-    card, el('div', { className: 'actions' }, download, share, copy),
-    ...(menu ? [menu] : []),
-    ...(saved ? [saved] : []));
-  $('result').hidden = false;
-  document.body.classList.add('found');
-  document.querySelector('h1 a').setAttribute('href', './');
-  document.title = data.demo ? `${r.stage.name} demo · Whats my Pokemon` : r.year && r.year !== thisYear ? `In ${r.year}, @${r.login} coded like ${r.stage.name} · Whats my Pokemon` : `@${r.login} codes like ${r.stage.name} · Whats my Pokemon`;
-  document.querySelectorAll('.mine').forEach((n) => n.classList.remove('mine'));
-  $(r.family).classList.add('mine');
-
-  // Who's that Pokémon? Silhouette first, then the reveal.
-  const reveal = () => { card.classList.remove('hiding'); name.textContent = r.stage.name; };
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    card.classList.add('hiding');
-    name.textContent = "Who's that?";
-    const loaded = art.decode().catch(() => { });
-    Promise.race([loaded, new Promise((ok) => setTimeout(ok, 4000))]).then(() => setTimeout(reveal, 900));
-  }
-  name.focus({ preventScroll: true });
-  scrollTo({ top: 0 });
-  showYears(data.demo ? null : session);
-}
-
-// --- one Pokémon per year ---
-// What the page is showing: the lookup, and a card for every year if the calendar could be read.
-let session = null;
-
-function yearTile(card, prev) {
-  const c = TYPE_COLOURS[card.stage.types[0]];
-  const art = el('img', { alt: '', src: artworkUrl(card.stage.id, card.shiny), loading: 'lazy' });
-  art.addEventListener('error', () => { art.className = 'pixel'; art.src = spriteUrl(card.stage.id); }, { once: true });
-  const extra = [card.shiny && '✦ Shiny', card.rarity !== 'Common' && card.rarity].filter(Boolean).join(' · ');
-  const latest = card.year === thisYear;
-  const li = el('li', { className: 'tile' },
-    el('div', { className: 'tile-body' },
-      el('span', { className: 'tile-art' }, art),
-      el('span', { className: 'when', textContent: latest ? `${card.year} so far` : String(card.year) }),
-      el('b', { textContent: card.stage.name }),
-      el('span', { textContent: `Lv. ${card.level}` }),
-      extra && el('span', { textContent: extra }),
-      el('span', { className: 'was', textContent: change(prev, card) })));
-  li.style.setProperty('--f', c.field); li.style.setProperty('--p', c.panel); li.style.setProperty('--i', c.ink);
-  return li;
-}
-
-function showYears(s) {
-  const host = $('years');
-  if (!s) { host.hidden = true; host.replaceChildren(); return; }
-  if (!s.cards) {
+        saveBtn.disabled = false;
+      }
+    });
+    const copyBtn = el('button', {
+      className: 'quiet', type: 'button', textContent: 'Copy link', onclick: async () => {
+        track('copy_link', { scope: 'years' });
+        try { await navigator.clipboard.writeText(yearUrl); status.textContent = 'Link copied.'; }
+        catch { status.textContent = `Copy blocked. The link is ${yearUrl}`; }
+      }
+    });
     host.hidden = false;
     host.replaceChildren(el('div', { className: 'collection' },
-      el('h2', { textContent: 'Year by year' }),
-      el('p', { className: 'note', textContent: "The yearly calendar couldn't be loaded right now, so only today's card is shown. Look this username up again in a bit to see every year." })));
-    return;
+      el('div', { className: 'collection-head' },
+        el('h2', { textContent: 'Year by year' }),
+        el('div', { className: 'actions' }, xBtn, saveBtn, copyBtn)),
+      el('p', {
+        className: 'note', textContent: n === 1
+          ? `@${s.login} joined in ${first}. A new Pokémon is added each year, based only on that year.`
+          : `${n} years, ${n} Pokémon, from ${first}. Each comes only from that year's public contribution calendar and the repos worked on that year, so a quiet year can sit below a busy one.`
+      }),
+      el('p', { className: 'note', textContent: `${families.size} of ${Object.keys(FAMILIES).length} families so far.` }),
+      slots,
+      el('ul', { className: 'tiles' }, ...s.cards.map((c, i) => yearTile(c, s.cards[i - 1] ?? null)))));
   }
-  const families = new Set(s.cards.map((c) => c.family));
-  const slots = el('ul', { className: 'slots', ariaLabel: `${families.size} of ${Object.keys(FAMILIES).length} families` },
-    ...Object.entries(FAMILIES).map(([key, f]) => el('li', { className: families.has(key) ? 'got' : '', ariaHidden: 'true', title: families.has(key) ? f.label : '' },
-      el('img', { src: spriteUrl(f.stages[0][1]), alt: '', loading: 'lazy' }))));
-  const first = s.cards[0].year;
-  const n = s.cards.length;
-  const colours = coloursFor(s.shown);
-  const yearUrl = `${SITE}?u=${encodeURIComponent(s.login)}`;
-  const yearCaption = `My ${n}-year coding evolution (${first}–${s.cards.at(-1).year}) — ${families.size} of ${Object.keys(FAMILIES).length} Pokémon unlocked.\n\nSee yours:`;
-  let made = null;
-  const poster = () => (made ??= journeyImage(s, colours).catch((e) => { made = null; throw e; }));
-  const status = { set textContent(msg) { toast(msg); } };
-  const xBtn = el('button', {
-    className: 'solid', type: 'button', textContent: 'Post on X', onclick: async () => {
-      track('share_x', { scope: 'years' });
-      const copyJob = copyPng(poster);
-      window.open(xIntent(yearCaption, yearUrl), '_blank', 'noopener');
-      status.textContent = 'Copying your year-by-year card…';
-      try {
-        await poster();
-        status.textContent = (await copyJob)
-          ? 'X is open with your caption. Share card copied to clipboard — paste it into your post.'
-          : 'X is open with your caption. Use Save image to attach the share card to your post.';
-      } catch { status.textContent = "X is open, but the share card couldn't be made. Use Save image to try again."; }
-    }
+
+  function idle() {
+    session = null;
+    latest++; // drop any lookup still in progress
+    limited = false;
+    button.disabled = false; button.textContent = buttonText;
+    $('message').textContent = '';
+    $('username').value = '';
+  }
+
+  function showYear(year) {
+    const card = session?.cards?.find((c) => c.year === year) ?? session?.cards?.at(-1);
+    if (!card) return;
+    session.shown = card;
+    render(card, session.data);
+  }
+
+  function demoBar(family) {
+    const next = DEMOS[(DEMOS.indexOf(family) + 1) % DEMOS.length];
+    return el('div', { className: 'demo-bar' },
+      el('p', { textContent: 'This is a demo with a made-up profile. Enter your username above to find yours.' }),
+      el('a', { className: 'quiet', href: `?demo=${next}`, textContent: 'Next demo' }));
+  }
+
+  function showDemo(family) {
+    idle();
+    const data = demoProfile(family);
+    render({ ...assign(data), demo: true }, data);
+  }
+
+  // Demo and year links switch cards without reloading the page. Modified clicks still open a new tab.
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="?demo="], a[href^="?u="]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (link.dataset.year) { history.pushState(null, '', link.getAttribute('href')); shown = location.search; showYear(Number(link.dataset.year)); return; }
+    history.pushState(null, '', link.getAttribute('href'));
+    fromUrl();
   });
-  const saveBtn = el('button', {
-    className: 'quiet', type: 'button', textContent: 'Save image', onclick: async () => {
-      track('save_image', { scope: 'years' });
-      saveBtn.disabled = true;
-      status.textContent = 'Making your year-by-year card…';
-      try { saveBlob(await poster(), `${s.login}-years.png`); status.textContent = 'Share card saved.'; }
-      catch { status.textContent = "Couldn't make the share card. Try again."; }
-      saveBtn.disabled = false;
+
+  function caveat(r, data) {
+    if (r.year) {
+      const parts = [`Based only on ${r.year === thisYear ? 'this year so far' : r.year}: the public contribution calendar, and repos created or last pushed that year. Private work only counts if the profile shows it.`];
+      parts.push("Stars and forks count only for repos created that year, estimated from today's totals. Followers and earlier years don't count.");
+      if (r.truncated) parts.push('Read from the 100 most recently pushed repos.');
+      return parts.join(' ');
     }
-  });
-  const copyBtn = el('button', {
-    className: 'quiet', type: 'button', textContent: 'Copy link', onclick: async () => {
-      track('copy_link', { scope: 'years' });
-      try { await navigator.clipboard.writeText(yearUrl); status.textContent = 'Link copied.'; }
-      catch { status.textContent = `Copy blocked. The link is ${yearUrl}`; }
-    }
-  });
-  host.hidden = false;
-  host.replaceChildren(el('div', { className: 'collection' },
-    el('div', { className: 'collection-head' },
-      el('h2', { textContent: 'Year by year' }),
-      el('div', { className: 'actions' }, xBtn, saveBtn, copyBtn)),
-    el('p', {
-      className: 'note', textContent: n === 1
-        ? `@${s.login} joined in ${first}. A new Pokémon is added each year, based only on that year.`
-        : `${n} years, ${n} Pokémon, from ${first}. Each comes only from that year's public contribution calendar and the repos worked on that year, so a quiet year can sit below a busy one.`
-    }),
-    el('p', { className: 'note', textContent: `${families.size} of ${Object.keys(FAMILIES).length} families so far.` }),
-    slots,
-    el('ul', { className: 'tiles' }, ...s.cards.map((c, i) => yearTile(c, s.cards[i - 1] ?? null)))));
-}
-
-function idle() {
-  session = null;
-  latest++; // drop any lookup still in progress
-  limited = false;
-  button.disabled = false; button.textContent = buttonText;
-  $('message').textContent = '';
-  $('username').value = '';
-}
-
-function showYear(year) {
-  const card = session?.cards?.find((c) => c.year === year) ?? session?.cards?.at(-1);
-  if (!card) return;
-  session.shown = card;
-  render(card, session.data);
-}
-
-function demoBar(family) {
-  const next = DEMOS[(DEMOS.indexOf(family) + 1) % DEMOS.length];
-  return el('div', { className: 'demo-bar' },
-    el('p', { textContent: 'This is a demo with a made-up profile. Enter your username above to find yours.' }),
-    el('a', { className: 'quiet', href: `?demo=${next}`, textContent: 'Next demo' }));
-}
-
-function showDemo(family) {
-  idle();
-  const data = demoProfile(family);
-  render({ ...assign(data), demo: true }, data);
-}
-
-// Demo and year links switch cards without reloading the page. Modified clicks still open a new tab.
-document.addEventListener('click', (e) => {
-  const link = e.target.closest('a[href^="?demo="], a[href^="?u="]');
-  if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  if (link.dataset.year) { history.pushState(null, '', link.getAttribute('href')); shown = location.search; showYear(Number(link.dataset.year)); return; }
-  history.pushState(null, '', link.getAttribute('href'));
-  fromUrl();
-});
-
-function caveat(r, data) {
-  if (r.year) {
-    const parts = [`Based only on ${r.year === thisYear ? 'this year so far' : r.year}: the public contribution calendar, and repos created or last pushed that year. Private work only counts if the profile shows it.`];
-    parts.push("Stars and forks count only for repos created that year, estimated from today's totals. Followers and earlier years don't count.");
+    if (data.demo) return 'Real cards use public activity only, so private work never shows.';
+    const parts = ['Based on public activity only. Private work is invisible here, so a low level means your Pokémon is hiding, not that you are.'];
     if (r.truncated) parts.push('Read from the 100 most recently pushed repos.');
+    if (data.stale) parts.push(`GitHub couldn't be reached, so this uses data saved ${new Date(data.at).toLocaleString()}.`);
     return parts.join(' ');
   }
-  if (data.demo) return 'Real cards use public activity only, so private work never shows.';
-  const parts = ['Based on public activity only. Private work is invisible here, so a low level means your Pokémon is hiding, not that you are.'];
-  if (r.truncated) parts.push('Read from the 100 most recently pushed repos.');
-  if (data.stale) parts.push(`GitHub couldn't be reached, so this uses data saved ${new Date(data.at).toLocaleString()}.`);
-  return parts.join(' ');
-}
 
-// Countdown to GitHub's next hourly reset.
-let allowance = null;
-let limited = false; // is the message on screen about the limit?
-function showQuota() {
-  if (!allowance) return;
-  const left = Math.ceil((allowance.resetAt - Date.now()) / 1000);
-  if (left <= 0) {
-    allowance = null;
-    if (limited) { $('message').textContent = 'Lookups have reset. Try again now.'; limited = false; }
-    setTimeout(refreshQuota, 1500);
-    return;
+  // Countdown to GitHub's next hourly reset.
+  let allowance = null;
+  let limited = false; // is the message on screen about the limit?
+  function showQuota() {
+    if (!allowance) return;
+    const left = Math.ceil((allowance.resetAt - Date.now()) / 1000);
+    if (left <= 0) {
+      allowance = null;
+      if (limited) { $('message').textContent = 'Lookups have reset. Try again now.'; limited = false; }
+      setTimeout(refreshQuota, 1500);
+      return;
+    }
+    const n = allowance.lookups;
+    const lookups = n ? `${n} new lookup${n === 1 ? '' : 's'} left` : 'No new lookups left';
+    // The hour only starts with the first lookup, so there is nothing to count down before that.
+    $('quota').textContent = allowance.untouched ? lookups
+      : `${lookups}. Resets in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    $('quota').classList.toggle('empty', n === 0);
+    $('quota').hidden = false;
   }
-  const n = allowance.lookups;
-  const lookups = n ? `${n} new lookup${n === 1 ? '' : 's'} left` : 'No new lookups left';
-  // The hour only starts with the first lookup, so there is nothing to count down before that.
-  $('quota').textContent = allowance.untouched ? lookups
-    : `${lookups}. Resets in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-  $('quota').classList.toggle('empty', n === 0);
-  $('quota').hidden = false;
-}
-async function refreshQuota() {
-  try { allowance = await quota(); showQuota(); } catch { allowance = null; $('quota').hidden = true; }
-}
-setInterval(showQuota, 1000);
-refreshQuota();
+  async function refreshQuota() {
+    try { allowance = await quota(); showQuota(); } catch { allowance = null; $('quota').hidden = true; }
+  }
+  setInterval(showQuota, 1000);
+  refreshQuota();
 
-let latest = 0;
-let wantYear = null; // a year asked for in the address
-async function find(text, { push = true, force = false } = {}) {
-  const login = parseUsername(text);
-  if (!login) {
-    $('message').textContent = text.trim() ? "That isn't a valid GitHub username. Use letters, numbers and single hyphens." : 'Enter a GitHub username first.';
-    $('username').focus();
-    return;
-  }
-  if (!force && session && session.login.toLowerCase() === login.toLowerCase()) {
+  let latest = 0;
+  let wantYear = null; // a year asked for in the address
+  async function find(text, { push = true, force = false } = {}) {
+    const login = parseUsername(text);
+    if (!login) {
+      $('message').textContent = text.trim() ? "That isn't a valid GitHub username. Use letters, numbers and single hyphens." : 'Enter a GitHub username first.';
+      $('username').focus();
+      return;
+    }
+    if (!force && session && session.login.toLowerCase() === login.toLowerCase()) {
+      $('message').textContent = '';
+      if (wantYear && session.shown?.year !== wantYear) showYear(wantYear);
+      return;
+    }
+    const turn = ++latest;
     $('message').textContent = '';
-    if (wantYear && session.shown?.year !== wantYear) showYear(wantYear);
-    return;
+    limited = false;
+    button.disabled = true;
+    button.textContent = 'Looking…';
+    let fromCache = false;
+    try {
+      const data = await lookup(login, { force });
+      fromCache = Boolean(data.cached);
+      if (turn !== latest) return;
+      // One card per year needs the contribution calendar. If it can't be read, today's card still works.
+      let cards = null;
+      try { cards = timeline(data, await calendar(login, { force })); } catch (e) { if (!(e instanceof CalendarError)) console.error(e); }
+      if (turn !== latest) return;
+      const shownCard = (wantYear && cards?.find((c) => c.year === wantYear)) || cards?.at(-1) || assign(data);
+      $('username').value = shownCard.login;
+      if (push) { history.pushState(null, '', `?u=${encodeURIComponent(shownCard.login)}`); shown = location.search; }
+      session = { login: shownCard.login, data, cards, shown: shownCard };
+      track('lookup', { source: data.shared ? 'shared' : data.cached ? 'local' : 'live', pokemon: shownCard.stage.name });
+      render(shownCard, data);
+    } catch (e) {
+      if (turn !== latest) return;
+      if (!(e instanceof LookupError)) console.error(e);
+      limited = e.kind === 'limit';
+      $('message').textContent = e instanceof LookupError ? e.message : 'Something went wrong while reading that profile. Try again.';
+    } finally {
+      if (!fromCache) refreshQuota();
+      if (turn === latest) { button.disabled = false; button.textContent = buttonText; }
+    }
   }
-  const turn = ++latest;
-  $('message').textContent = '';
-  limited = false;
-  button.disabled = true;
-  button.textContent = 'Looking…';
-  let fromCache = false;
-  try {
-    const data = await lookup(login, { force });
-    fromCache = Boolean(data.cached);
-    if (turn !== latest) return;
-    // One card per year needs the contribution calendar. If it can't be read, today's card still works.
-    let cards = null;
-    try { cards = timeline(data, await calendar(login, { force })); } catch (e) { if (!(e instanceof CalendarError)) console.error(e); }
-    if (turn !== latest) return;
-    const shownCard = (wantYear && cards?.find((c) => c.year === wantYear)) || cards?.at(-1) || assign(data);
-    $('username').value = shownCard.login;
-    if (push) { history.pushState(null, '', `?u=${encodeURIComponent(shownCard.login)}`); shown = location.search; }
-    session = { login: shownCard.login, data, cards, shown: shownCard };
-    track('lookup', { source: data.shared ? 'shared' : data.cached ? 'local' : 'live', pokemon: shownCard.stage.name });
-    render(shownCard, data);
-  } catch (e) {
-    if (turn !== latest) return;
-    if (!(e instanceof LookupError)) console.error(e);
-    limited = e.kind === 'limit';
-    $('message').textContent = e instanceof LookupError ? e.message : 'Something went wrong while reading that profile. Try again.';
-  } finally {
-    if (!fromCache) refreshQuota();
-    if (turn === latest) { button.disabled = false; button.textContent = buttonText; }
-  }
-}
 
-$('search').addEventListener('submit', (e) => { e.preventDefault(); wantYear = null; find($('username').value); });
+  $('search').addEventListener('submit', (e) => { e.preventDefault(); wantYear = null; find($('username').value); });
 
-history.scrollRestoration = 'manual'; // results always open at the top
-let shown = location.search;
-function fromUrl() {
-  shown = location.search;
-  const params = new URLSearchParams(location.search);
-  const demo = params.get('demo');
-  const year = Number(params.get('year')) || null;
-  if (DEMOS.includes(demo)) { showDemo(demo); return; }
-  const u = params.get('u');
-  if (u) {
-    // Moving between years of the person already on screen needs no new lookup.
-    if (session?.cards && session.login.toLowerCase() === u.toLowerCase()) { showYear(year ?? session.cards.at(-1).year); return; }
-    wantYear = year;
-    $('username').value = u; find(u, { push: false }); return;
+  history.scrollRestoration = 'manual'; // results always open at the top
+  let shown = location.search;
+  function fromUrl() {
+    shown = location.search;
+    const params = new URLSearchParams(location.search);
+    const demo = params.get('demo');
+    const year = Number(params.get('year')) || null;
+    if (DEMOS.includes(demo)) { showDemo(demo); return; }
+    const u = params.get('u');
+    if (u) {
+      // Moving between years of the person already on screen needs no new lookup.
+      if (session?.cards && session.login.toLowerCase() === u.toLowerCase()) { showYear(year ?? session.cards.at(-1).year); return; }
+      wantYear = year;
+      $('username').value = u; find(u, { push: false }); return;
+    }
+    landing();
   }
-  landing();
-}
-function landing() {
-  latest++;
-  button.disabled = false; button.textContent = buttonText;
-  document.body.classList.remove('found');
-  document.querySelector('h1 a').removeAttribute('href');
-  document.documentElement.removeAttribute('style');
-  document.title = 'Whats my Pokemon';
-  document.querySelectorAll('.mine').forEach((n) => n.classList.remove('mine'));
-  $('result').hidden = true;
-  $('username').value = '';
-  showYears(null);
-  scrollTo({ top: 0 });
-}
-// Hash links to a family also fire popstate; only react when the username changes.
-addEventListener('popstate', () => { if (location.search !== shown || !location.hash) fromUrl(); });
-if (location.search) fromUrl();
+  function landing() {
+    latest++;
+    button.disabled = false; button.textContent = buttonText;
+    document.body.classList.remove('found');
+    document.querySelector('h1 a').removeAttribute('href');
+    document.documentElement.removeAttribute('style');
+    document.title = 'Whats my Pokemon';
+    document.querySelectorAll('.mine').forEach((n) => n.classList.remove('mine'));
+    $('result').hidden = true;
+    $('username').value = '';
+    showYears(null);
+    scrollTo({ top: 0 });
+  }
+  // Hash links to a family also fire popstate; only react when the username changes.
+  addEventListener('popstate', () => { if (location.search !== shown || !location.hash) fromUrl(); });
+  if (location.search) fromUrl();
