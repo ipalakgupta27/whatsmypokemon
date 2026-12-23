@@ -37,6 +37,8 @@ function since(t) {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 }
 
+const track = (name, data) => { try { window.va?.('event', data ? { name, data } : { name }); } catch { /* analytics optional */ } };
+
 let toastEl = null;
 let toastTimer = 0;
 function toast(msg) {
@@ -111,6 +113,7 @@ function render(r, data) {
   const status = { set textContent(msg) { toast(msg); } };
 
   download.onclick = async () => {
+    track('download_card');
     download.disabled = true;
     status.textContent = '';
     try {
@@ -133,6 +136,7 @@ function render(r, data) {
     const option = (label, className, job) => el('button', { className, type: 'button', textContent: label, onclick: job });
     const options = [
       option('Post on X', 'solid', async () => {
+        track('share_x', { scope: 'card' });
         const copyJob = copyPng(poster); // started before window.open while the page is focused
         window.open(xIntent(words(), SITE), '_blank', 'noopener'); // opened immediately so it isn't taken for a pop-up
         status.textContent = 'Copying your share card…';
@@ -157,6 +161,7 @@ function render(r, data) {
     }
     options.push(
       option('Save image', 'quiet', async () => {
+        track('save_image', { scope: 'card' });
         status.textContent = 'Making your share card…';
         try { saveBlob(await poster(), posterName); status.textContent = 'Share card saved.'; }
         catch { status.textContent = "Couldn't make the share card. Try again."; }
@@ -170,6 +175,7 @@ function render(r, data) {
   }
   const cardUrl = data.demo ? SITE : `${SITE}?u=${encodeURIComponent(r.login)}`;
   copy.onclick = async () => {
+    track('copy_link', { scope: 'card' });
     try { await navigator.clipboard.writeText(cardUrl); status.textContent = 'Link copied.'; }
     catch { status.textContent = `Copy blocked. The link is ${cardUrl}`; }
   };
@@ -251,6 +257,7 @@ function showYears(s) {
   const status = { set textContent(msg) { toast(msg); } };
   const xBtn = el('button', {
     className: 'solid', type: 'button', textContent: 'Post on X', onclick: async () => {
+      track('share_x', { scope: 'years' });
       const copyJob = copyPng(poster);
       window.open(xIntent(yearCaption, yearUrl), '_blank', 'noopener');
       status.textContent = 'Copying your year-by-year card…';
@@ -264,6 +271,7 @@ function showYears(s) {
   });
   const saveBtn = el('button', {
     className: 'quiet', type: 'button', textContent: 'Save image', onclick: async () => {
+      track('save_image', { scope: 'years' });
       saveBtn.disabled = true;
       status.textContent = 'Making your year-by-year card…';
       try { saveBlob(await poster(), `${s.login}-years.png`); status.textContent = 'Share card saved.'; }
@@ -273,6 +281,7 @@ function showYears(s) {
   });
   const copyBtn = el('button', {
     className: 'quiet', type: 'button', textContent: 'Copy link', onclick: async () => {
+      track('copy_link', { scope: 'years' });
       try { await navigator.clipboard.writeText(yearUrl); status.textContent = 'Link copied.'; }
       catch { status.textContent = `Copy blocked. The link is ${yearUrl}`; }
     }
@@ -403,6 +412,7 @@ async function find(text, { push = true, force = false } = {}) {
     $('username').value = shownCard.login;
     if (push) { history.pushState(null, '', `?u=${encodeURIComponent(shownCard.login)}`); shown = location.search; }
     session = { login: shownCard.login, data, cards, shown: shownCard };
+    track('lookup', { source: data.shared ? 'shared' : data.cached ? 'local' : 'live', pokemon: shownCard.stage.name });
     render(shownCard, data);
   } catch (e) {
     if (turn !== latest) return;
