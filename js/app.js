@@ -37,7 +37,12 @@ function since(t) {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 }
 
-const track = (name, data) => { try { window.va?.('event', data ? { name, data } : { name }); } catch { /* analytics optional */ } };
+const track = (name, data) => {
+  try {
+    window.va?.('event', data ? { name, data } : { name });
+    window.gtag?.('event', name, data ?? {});
+  } catch { /* analytics optional */ }
+};
 const isMobileShare = () => Boolean(navigator.share) && (matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
 
 async function nativeShare({ poster, posterName, text, status, scope }) {
