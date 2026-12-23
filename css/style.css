@@ -99,22 +99,25 @@ form {
 }
 
 label {
-  font-weight: 800;
+  font-weight: 700;
+  font-size: .95rem;
 }
 
 .field {
   display: flex;
   align-items: center;
   margin-top: .4rem;
-  padding: .4rem;
-  padding-left: 1.2rem;
-  background: #fff;
-  border-radius: 1.1rem;
+  padding: .3rem .3rem .3rem 1rem;
+  background: color-mix(in srgb, #fff 92%, var(--panel));
+  border: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: .95rem;
+  transition: border-color .15s, box-shadow .15s;
 }
 
 .field:focus-within {
-  outline: 3px solid var(--ink);
-  outline-offset: 3px;
+  outline: none;
+  border-color: color-mix(in srgb, var(--ink) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent);
 }
 
 .field span {
@@ -151,6 +154,12 @@ label {
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
+}
+
+.field button {
+  padding: .65rem 1.15rem .7rem;
+  border-radius: .7rem;
+  font-weight: 700;
 }
 
 .field button:hover,
