@@ -1,0 +1,76 @@
+// Draws the shareable card as a 1080 x 1350 PNG.
+import { artworkUrl } from './species.js';
+import { lead } from './lead.js';
+
+const W = 1080, H = 1350, M = 64;
+const DISPLAY = '"Dela Gothic One", "Arial Black", sans-serif';
+const BODY = '"M PLUS Rounded 1c", system-ui, sans-serif';
+
+export const loadImage = (src) => new Promise((ok, fail) => {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => ok(img);
+  img.onerror = fail;
+  img.src = src;
+});
+
+export async function cardImage(r, { field, panel, ink }) {
+  const [art] = await Promise.all([
+    loadImage(artworkUrl(r.stage.id, r.shiny)),
+    ...[`400 90px ${DISPLAY}`, `700 30px ${BODY}`, `800 30px ${BODY}`].map((f) => document.fonts.load(f, 'Pokémon').catch(() => {})),
+  ]);
+  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const c = canvas.getContext('2d');
+  const box = (x, y, w, h, radius, fill) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, radius); c.fill(); };
+  // Shrinks text until it fits, so long usernames never overflow.
+  const text = (str, x, y, size, { font = BODY, weight = 700, max = W - 2 * M, fill = ink, align = 'left' } = {}) => {
+    do { c.font = `${weight} ${size}px ${font}`; } while (c.measureText(str).width > max && --size > 14);
+    c.fillStyle = fill; c.textAlign = align;
+    c.fillText(str, x, y);
+    return c.measureText(str).width;
+  };
+
+  c.fillStyle = field; c.fillRect(0, 0, W, H);
+  c.drawImage(art, W - 570, 150, 540, 540);
+
+  text(lead(r), M, 104, 38, { max: 900 });
+  text(r.stage.name, M, 212, 104, { font: DISPLAY, weight: 400, max: 820 });
+  text(`Lv. ${r.level}`, M, 296, 56, { font: DISPLAY, weight: 400 });
+
+  let y = 336;
+  const badges = [...r.stage.types.map((t) => [t[0].toUpperCase() + t.slice(1), true]),
+    r.second && [`with ${r.second.label} energy`], r.rarity !== 'Common' && [r.rarity], r.shiny && ['✦ Shiny']].filter(Boolean);
+  for (const [label, solid] of badges) {
+    c.font = `700 28px ${BODY}`;
+    box(M, y, c.measureText(label).width + 40, 48, 24, solid ? ink : panel);
+    text(label, M + 20, y + 34, 28, { fill: solid ? '#fff' : ink });
+    y += 58;
+  }
+  text(`${r.nature} nature`, M, 640, 32, { max: 400 });
+  text(r.ability, M, 682, 32, { max: 400 });
+
+  box(32, 716, W - 64, H - 748, 44, panel);
+  r.receipts.forEach((line, i) => {
+    box(M, 748 + i * 72, W - 2 * M, 62, 18, '#fff');
+    text(line, M + 24, 790 + i * 72, 32, { max: W - 2 * M - 48 });
+  });
+
+  Object.entries(r.stats).forEach(([k, v], i) => {
+    const x = i < 3 ? M : W / 2 + 16, top = 1012 + (i % 3) * 54, bar = 230;
+    text(k, x, top, 28, { max: 120 });
+    c.save(); c.globalAlpha = 0.16; box(x + 130, top - 20, bar, 20, 10, ink); c.restore();
+    if (v > 0) box(x + 130, top - 20, Math.max(20, (bar * v) / 100), 20, 10, ink);
+    text(String(v), x + 436, top, 28, { weight: 800, align: 'right' });
+  });
+
+  const gap = 14, w = (W - 2 * M - gap * (Math.max(r.moves.length, 1) - 1)) / Math.max(r.moves.length, 1);
+  r.moves.forEach((m, i) => {
+    const x = M + i * (w + gap);
+    c.save(); c.globalAlpha = 0.5; box(x, 1160, w, 88, 18, field); c.restore();
+    text(m.name, x + 20, 1200, 28, { weight: 800, max: w - 40 });
+    text(m.detail, x + 20, 1232, 23, { max: w - 40 });
+  });
+  text(r.demo ? 'Demo card with a made-up profile. Unofficial fan project.' : 'Based on public GitHub activity only. Unofficial fan project.', M, 1292, 24);
+
+  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('No image'))), 'image/png'));
+}
