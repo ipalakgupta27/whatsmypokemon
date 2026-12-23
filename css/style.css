@@ -883,7 +883,7 @@ h3 {
 }
 
 .tile.current {
-  box-shadow: 0 0 0 4px #d7261e;
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--i) 28%, transparent);
 }
 
 .tile-body {
@@ -893,13 +893,13 @@ h3 {
   height: 100%;
 }
 
-.tile-body>span:not(.tile-art, .pills, .ribbon),
+.tile-body>span:not(.tile-art, .pills),
 .tile b {
   padding: 0 .9rem;
   overflow-wrap: anywhere;
 }
 
-.tile-body>span:not(.tile-art, .pills, .ribbon) {
+.tile-body>span:not(.tile-art, .pills) {
   font-weight: 700;
   font-size: .95rem;
 }
@@ -957,11 +957,6 @@ h3 {
   font-size: .8rem;
 }
 
-/* under the ribbon on the current year, so the two never collide */
-.tile.current .pills {
-  top: 2.4rem;
-}
-
 .pills .gold {
   background: #ffc629;
 }
@@ -969,18 +964,6 @@ h3 {
 .pills .peak {
   background: var(--i);
   color: #fff;
-}
-
-.ribbon {
-  position: absolute;
-  top: .6rem;
-  left: .6rem;
-  padding: .1rem .65rem .15rem;
-  border-radius: 1rem;
-  background: #d7261e;
-  color: #fff;
-  font-weight: 800;
-  font-size: .8rem;
 }
 
 .chips {

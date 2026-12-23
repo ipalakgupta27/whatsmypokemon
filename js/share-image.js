@@ -150,7 +150,16 @@ export async function journeyImage(s, { field, ink }) {
     // an arrow from the year before; at the start of a row it comes in from the margin
     if (i) text('→', x - gap / 2, y + artH / 2 + 10, 30, { weight: 800, align: 'center', max: gap });
 
-    box(x, y, tileW, tileH, 20, tc.panel);
+    if (current) {
+      c.save();
+      c.shadowColor = 'rgba(0, 0, 0, .26)';
+      c.shadowBlur = 24;
+      c.shadowOffsetY = 10;
+      box(x, y, tileW, tileH, 20, tc.panel);
+      c.restore();
+    } else {
+      box(x, y, tileW, tileH, 20, tc.panel);
+    }
     c.save();
     c.beginPath();
     c.roundRect(x, y, tileW, artH, [20, 20, 0, 0]);
@@ -177,15 +186,9 @@ export async function journeyImage(s, { field, ink }) {
       box(right ? px - w : px, py, w, 26, 13, fill);
       text(str, (right ? px - w : px) + 10, py + 18, 15, { weight: 800, fill: colour, max: w });
     };
-    if (current) {
-      c.strokeStyle = '#d7261e'; c.lineWidth = 7;
-      c.beginPath(); c.roundRect(x, y, tileW, tileH, 20); c.stroke();
-      pill('Current form', x + 10, y + 10, '#d7261e', '#fff');
-    }
-    // under "Current form" when both are there, so they never collide in a narrow tile
     [card.year === peak && ['Peak year', tc.ink, '#fff'], card.rarity !== 'Common' && [card.rarity, '#ffc629', '#3a2a00'], card.shiny && ['✦ Shiny', '#fff', '#3a2a00']]
       .filter(Boolean)
-      .forEach(([str, fill, colour], n) => pill(str, x + tileW - 10, y + (current ? 42 : 10) + n * 32, fill, colour, true));
+      .forEach(([str, fill, colour], n) => pill(str, x + tileW - 10, y + 10 + n * 32, fill, colour, true));
 
     const pad = 14;
     const maxW = tileW - pad * 2;

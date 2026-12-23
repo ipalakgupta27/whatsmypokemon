@@ -276,7 +276,6 @@ function yearTile(card, peak) {
   const li = el('li', { className: latest ? 'tile current' : 'tile' },
     el('div', { className: 'tile-body' },
       el('span', { className: 'tile-art' }, art),
-      latest && el('span', { className: 'ribbon', textContent: 'Current form' }),
       pills.length ? el('span', { className: 'pills' }, ...pills) : null,
       el('span', { className: 'when', textContent: latest ? `${card.year} so far` : String(card.year) }),
       el('b', { textContent: card.stage.name }),
