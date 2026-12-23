@@ -106,7 +106,7 @@ function caption(r) {
     `Time to reveal our developer Pokémon. Mine's ${name}${shiny}${past} ${emoji} Who are you getting?`,
     `Debugging with ${type} energy. ${emoji} My dev Pokémon${past} is ${name}${shiny} (Lv. ${lv}).`,
   ];
-  return variants[Math.floor(Math.random() * variants.length)];
+  return `${variants[Math.floor(Math.random() * variants.length)]} #whatsmypokemon`;
 }
 
 function badges(r) {
@@ -312,7 +312,7 @@ function showYears(s) {
   const n = s.cards.length;
   const colours = coloursFor(s.shown);
   const yearUrl = `${SITE}?u=${encodeURIComponent(s.login)}`;
-  const yearCaption = `My ${n}-year coding evolution (${first}–${s.cards.at(-1).year}) — ${families.size} of ${Object.keys(FAMILIES).length} Pokémon unlocked.\n\nSee yours:`;
+  const yearCaption = `My ${n}-year coding evolution (${first}–${s.cards.at(-1).year}) — ${families.size} of ${Object.keys(FAMILIES).length} Pokémon unlocked. #whatsmypokemon\n\nSee yours:`;
   let made = null;
   const poster = () => (made ??= journeyImage(s, colours).catch((e) => { made = null; throw e; }));
   const status = { set textContent(msg) { toast(msg); } };
