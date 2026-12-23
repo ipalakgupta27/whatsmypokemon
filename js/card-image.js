@@ -70,7 +70,8 @@ export async function cardImage(r, { field, panel, ink }) {
     text(m.name, x + 20, 1200, 28, { weight: 800, max: w - 40 });
     text(m.detail, x + 20, 1232, 23, { max: w - 40 });
   });
-  text(r.demo ? 'Demo card with a made-up profile. Unofficial fan project.' : 'Based on public GitHub activity only. Unofficial fan project.', M, 1292, 24);
+  text(r.demo ? 'Demo card with a made-up profile. Unofficial fan project.' : 'Based on public GitHub activity only. Unofficial fan project.', M, 1292, 23, { max: 590 });
+  text('whatsmypokemon.palak.wiki', W - M, 1292, 23, { weight: 800, align: 'right', max: 340 });
 
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('No image'))), 'image/png'));
 }
