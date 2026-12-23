@@ -63,22 +63,9 @@ button {
   outline-offset: 3px;
 }
 
-#quota {
-  padding: .4rem clamp(1.25rem, 6vw, 6rem);
-  background: var(--ink);
-  color: #fff;
-  font-size: .95rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-#quota.empty {
-  background: #c4201a;
-}
-
 /* --- landing --- */
 #hero {
-  min-height: calc(100svh - 2.25rem);
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   padding: clamp(3rem, 12vh, 8rem) clamp(1.25rem, 6vw, 6rem) 0;
@@ -102,7 +89,7 @@ body:not(.found) h1 a {
 }
 
 h1 {
-  font-size: clamp(2.6rem, 7.4vw, 6.5rem);
+  font-size: clamp(2.1rem, 1rem + 6.2vw, 6.5rem);
   max-width: 12ch;
 }
 
@@ -177,7 +164,6 @@ label {
 }
 
 #message {
-  min-height: 1.5rem;
   margin-top: .6rem;
   font-weight: 700;
   max-width: 60ch;
@@ -186,6 +172,28 @@ label {
 
 .note {
   max-width: 58ch;
+}
+
+form .note {
+  margin-top: .75rem;
+}
+
+#message:empty {
+  display: none;
+}
+
+#quota {
+  width: fit-content;
+  margin-top: .4rem;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+#quota.empty {
+  padding: .1rem .8rem;
+  border-radius: 1rem;
+  background: #c4201a;
+  color: #fff;
 }
 
 .try {
@@ -276,8 +284,9 @@ body.found .field {
   margin: 0;
 }
 
-body.found #message:empty {
-  display: none;
+body.found #quota {
+  margin-left: 1.2rem;
+  font-size: .85rem;
 }
 
 /* --- card --- */
@@ -300,7 +309,9 @@ body.found #message:empty {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* the name is sized from the card, so the longest one fits on one line */
 .who {
+  container-type: inline-size;
   padding: clamp(1.5rem, 3vw, 2.75rem);
   display: flex;
   flex-direction: column;
@@ -308,7 +319,7 @@ body.found #message:empty {
 }
 
 .who h2 {
-  font-size: clamp(2.6rem, 5.2vw, 4.4rem);
+  font-size: clamp(1.7rem, 13cqi, 4.4rem);
   overflow-wrap: anywhere;
 }
 
@@ -356,7 +367,7 @@ body.found #message:empty {
 .art {
   flex: 1;
   display: grid;
-  place-items: center;
+  place-items: start center;
   min-height: 18rem;
   padding: 1rem 0;
 }
@@ -378,6 +389,59 @@ body.found #message:empty {
 
 .hiding .reveal {
   visibility: hidden;
+}
+
+/* a wait that looks meant: a breathing silhouette, and lines about to be filled in */
+:is(.loading, .hiding) .art img {
+  animation: breathe 1.1s ease-in-out infinite;
+}
+
+.loading .art img {
+  filter: brightness(0);
+}
+
+.hiding .facts {
+  position: relative;
+}
+
+.waiting {
+  display: grid;
+  gap: .9rem;
+  align-content: start;
+  visibility: visible;
+}
+
+.hiding .waiting {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+}
+
+.waiting p {
+  margin-bottom: .4rem;
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+
+.waiting i {
+  height: 1.9rem;
+  border-radius: .8rem;
+  background: var(--track);
+  animation: breathe 1.1s ease-in-out infinite;
+}
+
+@keyframes breathe {
+
+  0%,
+  100% {
+    opacity: .3;
+    transform: scale(.98);
+  }
+
+  50% {
+    opacity: .85;
+    transform: none;
+  }
 }
 
 .next {
@@ -490,6 +554,7 @@ h3 {
   margin: 1.25rem auto 0;
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: .75rem;
   align-items: center;
 }
@@ -512,25 +577,9 @@ h3 {
   background: color-mix(in srgb, #fff 65%, var(--field));
 }
 
-.share-menu {
-  max-width: 76rem;
-  margin: .75rem auto 0;
-  padding: .75rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .6rem;
-  border-radius: 1.1rem;
-  background: color-mix(in srgb, #fff 45%, var(--field));
-}
-
-.share-menu .quiet {
-  background: color-mix(in srgb, #fff 70%, var(--field));
-}
-
 .saved {
-  max-width: 76rem;
-  margin: .9rem auto 0;
+  margin: 0 auto 0 0;
+  text-align: left;
 }
 
 .link {
@@ -559,26 +608,9 @@ h3 {
   margin: 0 auto;
 }
 
-.collection-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem 1.5rem;
-  margin-bottom: .5rem;
-}
-
 .collection h2 {
   font-size: clamp(1.9rem, 4vw, 3.2rem);
   margin-bottom: .5rem;
-}
-
-.collection-head h2 {
-  margin-bottom: 0;
-}
-
-.collection-head .actions {
-  margin: 0;
 }
 
 .slots {
@@ -602,7 +634,7 @@ h3 {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  grid-template-columns: repeat(var(--wide), minmax(0, 1fr));
   gap: .9rem;
 }
 
@@ -621,13 +653,13 @@ h3 {
   height: 100%;
 }
 
-.tile-body>span:not(.tile-art),
+.tile-body>span:not(.tile-art, .pills),
 .tile b {
   padding: 0 .9rem;
   overflow-wrap: anywhere;
 }
 
-.tile-body>span:not(.tile-art) {
+.tile-body>span:not(.tile-art, .pills) {
   font-weight: 700;
   font-size: .95rem;
 }
@@ -651,6 +683,29 @@ h3 {
   font-family: var(--display);
   font-size: 1.05rem;
   padding-bottom: .15rem;
+}
+
+.pills {
+  position: absolute;
+  top: .6rem;
+  right: .6rem;
+  display: grid;
+  justify-items: end;
+  gap: .3rem;
+}
+
+.pills i {
+  padding: .1rem .65rem .15rem;
+  border-radius: 1rem;
+  background: #fff;
+  color: #3a2a00;
+  font-style: normal;
+  font-weight: 800;
+  font-size: .8rem;
+}
+
+.pills .gold {
+  background: #ffc629;
 }
 
 .tile .was {
@@ -733,6 +788,12 @@ footer p {
   max-width: 75ch;
 }
 
+@media (max-width: 1080px) {
+  .tiles {
+    grid-template-columns: repeat(var(--mid), minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 860px) {
   .card {
     grid-template-columns: minmax(0, 1fr);
@@ -747,18 +808,49 @@ footer p {
     width: min(78%, 20rem);
   }
 
+  /* the rows of 20 become strips to swipe through */
+  :is(#crowd, .slots) {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  :is(#crowd, .slots)>* {
+    flex: 0 0 auto;
+    scroll-snap-align: center;
+  }
+
   #crowd {
-    flex-wrap: wrap;
+    padding-inline: 4vw;
   }
 
   #crowd a {
-    width: 23vw;
-    margin: 0 -1.7vw -2.5vw;
+    width: clamp(5.5rem, 24vw, 8rem);
+    margin: 0 -.4rem;
+  }
+
+  .slots {
+    margin-inline: calc(-1 * clamp(1.25rem, 6vw, 6rem));
+    padding-inline: clamp(1.25rem, 6vw, 6rem);
   }
 
   body.found #hero form {
     flex: 1 1 100%;
     max-width: 100%;
+  }
+}
+
+@media (max-width: 700px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+  }
+
+  /* an odd one out takes the whole row */
+  .tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -785,10 +877,6 @@ footer p {
     gap: 1rem;
   }
 
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .6rem;
-  }
 
   .tile b {
     font-size: 1.1rem;

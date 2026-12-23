@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { timeline, yearData, change } from '../js/years.js';
+import { timeline, yearData, change, columns } from '../js/years.js';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const ago = (d) => new Date(NOW - d * 864e5).toISOString();
@@ -9,10 +9,14 @@ const user = (o = {}) => ({ login: 'someone', name: null, followers: 12, followi
 const days = (year, n) => Array.from({ length: n }, (_, i) => [new Date(Date.UTC(year, 0, 1 + i * 2)).toISOString().slice(0, 10), 3]);
 const data = (repos = [repo()], u = {}) => ({ user: user({ public_repos: repos.length, ...u }), repos, events: [] });
 
-test('an account gets one card for each year from the year it was created, through this one', () => {
+test('an account gets one card for each year from the year it was created, through this one (max 10 years)', () => {
   const cards = timeline(data(), { 2023: days(2023, 100), 2024: days(2024, 150), 2025: days(2025, 150), 2026: days(2026, 160) }, NOW);
   assert.deepEqual(cards.map((c) => c.year), [2023, 2024, 2025, 2026]);
   assert.ok(cards.every((c) => c.login === 'someone'));
+
+  const oldCards = timeline(data([repo({ created_at: '2011-01-01T00:00:00Z' })], { created_at: '2011-01-01T00:00:00Z' }), {}, NOW);
+  assert.equal(oldCards.length, 10);
+  assert.deepEqual(oldCards.map((c) => c.year), [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]);
 });
 
 test('each year stands alone: its card is the same whatever the other years held', () => {
@@ -63,4 +67,16 @@ test('each card says what happened that year', () => {
   assert.match(change(null, cards[0]), /^First year/);
   assert.match(change(cards[0], { ...cards[0], topLanguage: null }), /^Still /);
   assert.match(change(cards[1], cards[2]), /^Quiet year/);
+});
+
+test('no year is left alone on the last row', () => {
+  assert.equal(columns(7, 5), 4);
+  assert.equal(columns(6, 5), 3);
+  for (let n = 5; n <= 25; n++) assert.notEqual(n % columns(n, 5), 1, `${n} years`);
+});
+
+test('the line under a card does not repeat its name and level', () => {
+  const cards = timeline(data(), { 2023: days(2023, 150), 2024: days(2024, 150), 2025: [], 2026: days(2026, 150) }, NOW);
+  for (const c of cards) assert.doesNotMatch(c.next, /at Lv/);
+  assert.equal(cards[2].next, '');
 });

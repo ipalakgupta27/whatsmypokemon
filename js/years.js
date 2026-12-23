@@ -70,11 +70,13 @@ export function yearData(data, days, year, now = Date.now()) {
   };
 }
 
-// One card per year, from the account's first through this one (read up to today), oldest first.
+// One card per year, up to the most recent 10 years (read up to today), oldest first.
 // Each card comes from its own year alone, so a quiet year can sit below a busy one.
 export function timeline(data, years, now = Date.now()) {
   const out = [];
-  for (let y = new Date(data.user.created_at).getUTCFullYear(); y <= new Date(now).getUTCFullYear(); y++) {
+  const endYear = new Date(now).getUTCFullYear();
+  const startYear = Math.max(new Date(data.user.created_at).getUTCFullYear(), endYear - 9);
+  for (let y = startYear; y <= endYear; y++) {
     const { data: d, now: at, opts } = yearData(data, years[y], y, now);
     const r = { ...assign(d, at, opts), year: y };
     r.next = story(out.at(-1) ?? null, r, opts.current);
@@ -101,10 +103,19 @@ export function change(before, after) {
   return days ? `${days} active day${days === 1 ? '' : 's'} · ${commits}` : after.ability;
 }
 
-// The line under a year's card, in place of the live card's 30-day hint.
+// The line under a year's card: only what the card doesn't already say, so often nothing.
 function story(before, r, current) {
-  const head = !before ? `The first year on GitHub, and it starts as ${r.stage.name}.`
-    : `${r.stage.name} at Lv. ${r.level}${before.stage.id === r.stage.id ? '' : `, after ${before.stage.name} (Lv. ${before.level}) in ${before.year}`}.`;
-  const levels = r.stage.nextAt ? r.stage.nextAt - r.level : 0;
-  return current && levels > 0 ? `${head} ${levels} level${levels === 1 ? '' : 's'} to ${r.stage.nextName ?? 'its next form'} if the year keeps going like this.` : head;
+  const levels = current && r.stage.nextAt ? r.stage.nextAt - r.level : 0;
+  if (levels > 0) return `${levels} level${levels === 1 ? '' : 's'} to ${r.stage.nextName ?? 'its next form'} if the year keeps going like this.`;
+  return before ? '' : 'The first year on GitHub.';
+}
+
+// Columns for n cards, at most `max`: rows come out even where they can, and otherwise the last row
+// is as full as possible, so no card is left alone (7 is 4 + 3).
+export function columns(n, max) {
+  if (n <= 4) return 4;
+  const lastRow = (c) => (n % c || c) / c;
+  let best = 3;
+  for (let c = 4; c <= max; c++) if (lastRow(c) >= lastRow(best)) best = c;
+  return best;
 }

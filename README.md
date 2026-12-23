@@ -33,7 +33,7 @@ Nothing is added by hand. The page builds a card for every year since the accoun
 
 The calendar comes from a third-party service, [github-contributions-api.jogruber.de](https://github.com/grubersjoe/github-contributions-api), which receives the username being looked up. It reads public profiles, so private work only counts if the profile shows it. It doesn't use any of GitHub's 60 calls an hour.
 
-**Share** builds a 1080 x 1350 poster: the big artwork, level, type badges, and a strip with the Pokémon from up to 8 of the years. On phones it opens the share sheet with the image and a caption. Elsewhere it saves the image and copies the caption and link. The link is whatever address the page is on, so it only works for others once the site is hosted.
+Under the card: **Post on X** (opens a post with the caption and copies the card, ready to paste), **Download card** and **Copy link**. Under the year cards: **Download timeline** (every year in one picture). Demos show just Download card and Copy link.
 
 ## Where this differs from the v1 rules document
 
